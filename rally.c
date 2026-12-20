@@ -1,8 +1,7 @@
 #include "app/userapp.h"
 
 #define APP_HOME 1
-// Release 1.2.1 uses the next two-part installer version.
-#define APP_VERSION "1.3"
+#define APP_VERSION "1.4"
 #define RECORD 0x4C515201u
 enum { BLACK=0, WHITE=0xffff, YELLOW=0xffe0, LIGHT=0xc618,
        GREEN=0x07e0, RED=0xf800, ORANGE=0xfc00 };
@@ -22,7 +21,9 @@ static const StorageFeature_t *store;
 static const MenuFeature_t *menu;
 static const InputFeature_t *input;
 static int ab;
-static bool emergency, redraw, bar, failed;
+static bool emergency, redraw, bar;
+static enum { READY, WAIT_IDLE, RETRY, FAILED } save_state;
+static uint32_t refused_at;
 static char shown[11], draft[4];
 static unsigned editing, count;
 static KEY_Code_t pending;
@@ -65,11 +66,22 @@ static void confirm(void)
         if (dst[i] != draft[i]) changed = true;
         dst[i] = draft[i];
     }
-    if (changed && (!store || RADIO_State() != RADIO_RX ||
-        store->save(RECORD, &next, sizeof next) != sizeof next)) {
-        failed = true;
-        return;
+    if (changed) {
+        if (!store) {
+            save_state = FAILED;
+            return;
+        }
+        if (RADIO_State() != RADIO_RX) {
+            save_state = WAIT_IDLE;
+            return;
+        }
+        if (store->save(RECORD, &next, sizeof next) != sizeof next) {
+            save_state = save_state == RETRY ? FAILED : RETRY;
+            refused_at = gAppsUptimeMs;
+            return;
+        }
     }
+    save_state = READY;
     saved = next;
     editing = 0;
 }
@@ -127,7 +139,7 @@ static AppsResult_t poll_press(void)
         editing = pressed == KEY_1 ? 1 : 2;
         count = 0;
         memcpy(draft, editing == 1 ? "__" : "___", editing + 2);
-        failed = false;
+        save_state = READY;
         bar = true;
     }
     return APPS_STAY;
@@ -140,10 +152,11 @@ static AppsResult_t key(KEY_Code_t k)
     else if (editing) {
         int d = KEY_Digit(k);
         if (k == KEY_ACT_EXIT) editing = 0;
+        else if (save_state == RETRY || save_state == WAIT_IDLE) return APPS_STAY;
         else if (k == KEY_ACT_MENU) confirm();
         else if (d >= 0 && count < (editing == 1 ? 2u : 3u)) {
             draft[count++] = '0' + d;
-            failed = false;
+            save_state = READY;
         }
         bar = true;
     } else if (k == KEY_ACT_EXIT) {
@@ -174,7 +187,8 @@ static void draw_bar(void)
     for (unsigned i = 0; i < 2; ++i) {
         const char *label = i ? "POST" : "KP";
         const char *value = display_number(i ? saved.post : saved.kp);
-        if (editing == i+1) value = failed ? "FOUT" : draft;
+        if (editing == i+1)
+            value = save_state == FAILED ? "FOUT" : save_state == READY ? draft : "WACHT";
         int x = i * 64;
         if (emergency) {
             UI_PrintString(label, x+3, 13, BLACK, YELLOW, 1);
@@ -217,6 +231,13 @@ static void draw_status(bool full)
 static AppsResult_t tick(bool full)
 {
     if (poll_press() == APPS_EXIT) return APPS_EXIT;
+    // Firmware rounds the five-second write deadline up to the next whole second.
+    if (editing && (save_state == WAIT_IDLE ||
+        (save_state == RETRY && gAppsUptimeMs - refused_at >= APPDATA_GAP_MS + 1000u)) &&
+        RADIO_State() == RADIO_RX) {
+        confirm();
+        bar = true;
+    }
     full |= redraw;
     redraw = false;
     const char *name = APP_ChannelMode() ? APP_ChannelName() : "VFO";
@@ -257,4 +278,4 @@ static AppsResult_t tick(bool full)
 static void leave(void) {}
 static bool own_rx(void) { return true; }
 USER_APP_FULL("RALLY HOME", enter, key, tick, leave, false, true,
-              "MENU  WISSEL\nHOUD MENU  RADIOMENU\nEXIT  RADIO\nHOUD 1 KP / 2 POST\nMENU OK / EXIT STOP\nFOUT  PROBEER NA 5S", own_rx);
+              "MENU  WISSEL\nHOUD MENU  RADIOMENU\nEXIT  RADIO\nHOUD 1 KP / 2 POST\nMENU OK / EXIT STOP\nFOUT  MENU OPNIEUW", own_rx);

@@ -1,4 +1,4 @@
-# Rally Home v1.2.1
+# Rally Home v1.4
 
 Standalone Home App for Open-UV5R-Mini 1.0.26. **Experimental. Test on a spare radio before use.** The Dutch emergency text is provisional, has no official validation and must be checked with the event safety lead. Edit the single `codes` table in rally.c and repeat the layout tests before deployment.
 
@@ -9,6 +9,8 @@ Standalone Home App for Open-UV5R-Mini 1.0.26. **Experimental. Test on a spare r
 ## Display
 
 Both pages show the active channel in yellow while idle, green during reception (open squelch) and red during transmission. The emergency text stays visible. The top-right battery icon shows up to four bars using BATTERY_Raw and BATTERY_Percent. Each bar represents a quarter of capacity, rounded up. A question mark indicates a missing reading. A padlock appears immediately to the left when the firmware keypad lock is on.
+
+KP and POST can have the same number. For example, hold 1, enter 5 and press MENU. Then hold 2, enter 5 and press MENU. Wait for both fields to show 5 before restarting.
 
 Hold 2, type 7, 42 or 475, then press MENU to save POST. No leading zeros are required.
 
@@ -37,13 +39,13 @@ Saved KP and POST numbers appear without leading zeros. KP 04 displays as 4, POS
 
 Stock main-screen holds 1 and 2 change step and side. The app receives base keys only. Use the firmware STEP menu and dedicated A/B instead. Short digits outside editing do nothing. Direct numeric tuning and stock shortcut mappings are unavailable here. During editing finish or cancel before changing channels.
 
-SYS_Feature revision 1 tables INPUT, MENU and STORE supply unclaimed contact levels, settings and app storage. Without INPUT, MENU switches pages, EXIT opens the firmware menu from Home and editing is unavailable. Without the MENU feature the lock indicator, monitor and A/B shortcut are unavailable. Missing or invalid records default to 00 and 000. Short legacy posts are padded with leading zeros. Four-digit posts display 0 until replaced. Check POST before saving either field because both are stored together. Only changed, confirmed settings are saved together. Firmware saves synchronously and limits saves to one per five seconds. FOUT keeps the draft and previous saved values. Retry MENU after five seconds with the receiver idle or EXIT to cancel. Persistent failure may mean unavailable app storage. Removing the app can erase its settings.
+SYS_Feature revision 1 tables INPUT, MENU and STORE supply unclaimed contact levels, settings and app storage. Without INPUT, MENU switches pages, EXIT opens the firmware menu from Home and editing is unavailable. Without the MENU feature the lock indicator, monitor and A/B shortcut are unavailable. Missing or invalid records default to 00 and 000. Short legacy posts are padded with leading zeros. Four-digit posts display 0 until replaced. Check POST before saving either field because both are stored together. Only changed, confirmed settings are saved together. Firmware limits how often settings can be written.
+
+**WACHT** means a confirmed change is pending. The app waits for idle and automatically retries a refused save once after six seconds. Keep the app open and powered on until the number appears. EXIT cancels the pending change. **FOUT** means the change was not saved. Press MENU to retry or EXIT to cancel. Persistent failure may mean unavailable app storage. Removing the app can erase its settings.
 
 ## Install, update and recover
 
-The installer displays **1.3** for release **v1.2.1**. It reads only two version components, so the patch uses the next installer version after 1.2.
-
-Download [rally.c from the v1.2.1 release](https://github.com/ronaldlokers/Open-UV5R-Mini-App-Rally/releases/download/v1.2.1/rally.c). For an update, use the same installation steps with the new source. Keep the existing app installed to avoid erasing its settings. Verify KP and POST after restarting.
+Download [rally.c from the v1.4 release](https://github.com/ronaldlokers/Open-UV5R-Mini-App-Rally/releases/download/v1.4/rally.c). For an update, use the same installation steps with the new source. Keep the existing app installed to avoid erasing its settings. Verify KP and POST after restarting.
 
 1. On a spare radio already running compatible Open-UV5R-Mini 1.0.26, back up settings and channels first. Review [upstream instructions](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/MAKE-APPS.md).
 2. In Chrome or Edge open [Make an app](https://megathelegend.github.io/Open-UV5R-Mini/remote.html#make). Open rally.c alone and Build. Connect the spare with the supported cable, review the installer warning, choose Build and install and follow the MENU restart prompt. The installer builds for the connected radio and allocates its app slot. rally.bin is the compiled module for inspection, never a firmware image or a raw flash input.
@@ -70,10 +72,10 @@ sh check.sh "$fw"
 sha256sum rally.bin
 ```
 
-The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `5a68e19ea965cb96b4aac138559db24f4f2c9732c2aa4e1d7bfa5048a9f05f85`. Run `node build.mjs "$fw"` for only the module.
+The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `d2892fd634d6d0f39dd517d230f8d54f0fdf69d1e4601174d47f66162e2abdf8`. Run `node build.mjs "$fw"` for only the module.
 
 ## Verification
 
-Host tests use firmware headers and glyphs with test doubles for radio, keypad, display and storage. They check startup, short and long MENU presses, lock changes, battery levels and missing readings, leading zeros, switching in both directions on both pages, step dispatch, long and empty names, drawing bounds, idle redraws, RX and TX state changes, pixel restoration, unchanged emergency content, editing, cancellation, save failure, record reload and menu return.
+Host tests use firmware headers and glyphs with test doubles for radio, keypad, display and storage. They check startup, short and long MENU presses, lock changes, battery levels and missing readings, leading zeros, switching in both directions on both pages, step dispatch, long and empty names, drawing bounds, idle redraws, RX and TX state changes, pixel restoration, unchanged emergency content, editing, cancellation, save failure, record reload, matching KP and POST numbers, delayed writes, cancellation during a retry and menu return.
 
 **Pending on spare hardware** — install, restart and verify launch, verify the active name for both A and B, exercise UP/DOWN and A/B on both pages, check battery and padlock indicators, monitor, short and long MENU presses and boot bypass. Check both PTTs, refused TX, return to receive, real audio and squelch on both pages under authorized test conditions. Inspect flicker, timing, legibility, RX and TX colours and code visibility. Confirm edits survive power cycling and cancellation leaves flash unchanged. Verify NORMAL restores dual watch. No hardware testing has been performed.
