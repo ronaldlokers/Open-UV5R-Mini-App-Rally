@@ -3,7 +3,7 @@
 #include "store/calib.h"
 
 #define APP_HOME 1
-#define APP_VERSION "1.5"
+#define APP_VERSION "1.6"
 #define RECORD 0x4C515201u
 enum { BLACK=0, WHITE=0xffff, YELLOW=0xffe0, LIGHT=0xc618,
        GREEN=0x07e0, RED=0xf800, ORANGE=0xfc00 };

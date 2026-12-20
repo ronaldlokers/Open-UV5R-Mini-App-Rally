@@ -1,4 +1,4 @@
-# Rally Home v1.5 (development)
+# Rally Home v1.6
 
 Standalone Home App for Open-UV5R-Mini 1.0.26. **Experimental. Test on a spare radio before use.** The Dutch emergency text is provisional, has no official validation and must be checked with the event safety lead. Edit the single `codes` table in rally.c and repeat the layout tests before deployment.
 
@@ -57,7 +57,7 @@ SYS_Feature revision 1 tables INPUT, MENU and STORE supply unclaimed contact lev
 
 ## Install, update and recover
 
-For the development build use [rally.c](rally.c). For the previous release download [rally.c from v1.4](https://github.com/ronaldlokers/Open-UV5R-Mini-App-Rally/releases/download/v1.4/rally.c). For an update, use the same installation steps with the new source. Keep the existing app installed to avoid erasing its settings. Verify KP and POST after restarting.
+Download [rally.c from the v1.6 release](https://github.com/ronaldlokers/Open-UV5R-Mini-App-Rally/releases/download/v1.6/rally.c). For an update, use the same installation steps with the new source. Keep the existing app installed to avoid erasing its settings. Verify KP and POST after restarting.
 
 1. On a spare radio already running compatible Open-UV5R-Mini 1.0.26, back up settings and channels first. Review [upstream instructions](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/MAKE-APPS.md).
 2. In Chrome or Edge open [Make an app](https://megathelegend.github.io/Open-UV5R-Mini/remote.html#make). Open rally.c alone and Build. Connect the spare with the supported cable, review the installer warning, choose Build and install and follow the MENU restart prompt. The installer builds for the connected radio and allocates its app slot. rally.bin is the compiled module for inspection, never a firmware image or a raw flash input.
@@ -84,7 +84,7 @@ sh check.sh "$fw"
 sha256sum rally.bin
 ```
 
-The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `c8da12d9313b8afffb98a34519649d3d1ae5dfc05db48f514dc2bec7a0b43956`. Run `node build.mjs "$fw"` for only the module.
+The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `cf1b6274659fae8a6d1f259c8b2f88bba33fbaca36226396bdb6abc311bd51e0`. Run `node build.mjs "$fw"` for only the module.
 
 ## Verification
 
