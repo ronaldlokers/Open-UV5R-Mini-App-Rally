@@ -46,7 +46,7 @@ static const char *put(int id,const char *v) {
 }
 static bool locked;
 static int battery=87;
-static uint16_t theme_rx=COLOR_RX, theme_bar=COLOR_BAR;
+static uint16_t theme_rx=COLOR_RX, theme_bar=COLOR_BAR, theme_text=WHITE;
 static uint16_t theme_color(unsigned role) {
     switch (role) {
         case THEME_ACCENT: return THEME_DEFAULT_ACCENT;
@@ -54,6 +54,7 @@ static uint16_t theme_color(unsigned role) {
         case THEME_TX: return THEME_DEFAULT_TX;
         case THEME_DIM: return THEME_DEFAULT_DIM;
         case THEME_BAR: return theme_bar;
+        case THEME_TEXT: return theme_text;
         default: assert(0);
     }
 }
@@ -184,7 +185,7 @@ static void activity_test(bool page) {
                 bool on=icon->bits[row*2+col/8] & (0x80 >> (col%8));
                 assert(screen[y][x]==(on ? expected : (page ? theme_bar : BLACK)));
             } else if(y>=first && y<end && x>=start_x && x<end_x &&
-                      before[y][x]==(memory ? ORANGE : WHITE)) {
+                      before[y][x]==(memory ? theme_text : WHITE)) {
                 assert(screen[y][x]==expected);
                 ++pixels;
             } else assert(screen[y][x]==before[y][x]);
@@ -255,9 +256,9 @@ int main(void) {
     activity_test(false);
     vfo.freq=14551250;
     key(KEY_AB); tick(false);
-    assert(!active && !strcmp(shown,channels[0]) && shown_color==ORANGE);
+    assert(!active && !strcmp(shown,channels[0]) && shown_color==theme_text);
     channels[0]="ABCDEFGHIJKL"; tick(false);
-    assert(!strcmp(shown,channels[0]) && screen[46][11]==ORANGE);
+    assert(!strcmp(shown,channels[0]) && screen[46][11]==theme_text);
     channels[0]="KNAF 1"; tick(false);
     assert(screen[80][0]==ORANGE && screen[65][32]==ORANGE);
     preview("radio.ppm"); activity_test(false);
@@ -288,7 +289,7 @@ int main(void) {
     keys=0; tick(false); assert(emergency);
     locked=true; battery=100; tick(false);
     assert(screen[4][99]==WHITE && screen[3][121]==COLOR_RX);
-    assert(screen[2][14]==ORANGE && screen[2][74]==COLOR_BAR);
+    assert(screen[2][14]==theme_text && screen[2][74]==COLOR_BAR);
     check_badge();
     for(int y=UI_BAR_H;y<15;y++) for(int x=0;x<128;x++)
         assert(screen[y][x]==BLACK);

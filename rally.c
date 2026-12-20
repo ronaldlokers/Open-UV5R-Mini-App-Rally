@@ -426,7 +426,7 @@ static AppsResult_t tick(bool full)
             }
         }
     }
-    uint16_t idle = channel < 0 ? WHITE : ORANGE;
+    uint16_t idle = channel < 0 ? WHITE : theme ? theme->get(THEME_TEXT) : THEME_DEFAULT_TEXT;
     uint16_t color = state == RADIO_TX ? RED : state == RADIO_RX_OPEN ? GREEN : idle;
     if (full || shown_color != color) draw_activity(state, color);
     if (full || changed || shown_color != color) {
