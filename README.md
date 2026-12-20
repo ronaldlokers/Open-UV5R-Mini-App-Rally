@@ -10,6 +10,8 @@ Standalone Home App for Open-UV5R-Mini 1.0.26. **Experimental. Test on a spare r
 
 Both pages show the active channel in yellow while idle, green during reception (open squelch) and red during transmission. The emergency text stays visible. The top-right battery icon shows up to four bars using BATTERY_Raw and BATTERY_Percent. Each bar represents a quarter of capacity, rounded up. A question mark indicates a missing reading. A padlock appears immediately to the left when the firmware keypad lock is on.
 
+The Radio page shows three read-only settings below the frequency. Power is HIGH, LOW or OFF for a receive-only channel. The mode is FM, NFM (narrow FM), AM, USB, WFM or AUTO. SQL shows the squelch setting from 0 to 9. These are configured values, not measurements of transmitted power or signal strength.
+
 KP and POST can have the same number. For example, hold 1, enter 5 and press MENU. Then hold 2, enter 5 and press MENU. Wait for both fields to show 5 before restarting.
 
 Hold 2, type 7, 42 or 475, then press MENU to save POST. No leading zeros are required.
@@ -72,10 +74,10 @@ sh check.sh "$fw"
 sha256sum rally.bin
 ```
 
-The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `aab098292e90167e847e842562a21319528ceea30c8ee8573a7ddcc94661e299`. Run `node build.mjs "$fw"` for only the module.
+The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `7e5e5ff6080fbb3ae80adf0385eb6576683939f68f02147fc0230c51e84d1a9c`. Run `node build.mjs "$fw"` for only the module.
 
 ## Verification
 
 Host tests use firmware headers and glyphs with test doubles for radio, keypad, display and storage. They check startup, short and long MENU presses, lock changes, battery levels and missing readings, leading zeros, switching in both directions on both pages, step dispatch, long and empty names, drawing bounds, idle redraws, RX and TX state changes, pixel restoration, unchanged emergency content, editing, cancellation, save failure, record reload, matching KP and POST numbers, delayed writes, cancellation during a retry and menu return.
 
-**Pending on spare hardware** — install, restart and verify launch, verify the active name for both A and B, exercise UP/DOWN and A/B on both pages, check the radio name, A/B badge, receive and transmit frequencies, battery and padlock indicators, monitor, short and long MENU presses and boot bypass. Check both PTTs, refused TX, return to receive, real audio and squelch on both pages under authorized test conditions. Inspect flicker, timing, legibility, RX and TX colours and code visibility. Confirm edits survive power cycling and cancellation leaves flash unchanged. Verify NORMAL restores dual watch. No hardware testing has been performed.
+**Pending on spare hardware** — install, restart and verify launch, verify the active name for both A and B, exercise UP/DOWN and A/B on both pages, check the radio name, A/B badge, receive and transmit frequencies, power, mode, squelch, battery and padlock indicators, monitor, short and long MENU presses and boot bypass. Check both PTTs, refused TX, return to receive, real audio and squelch on both pages under authorized test conditions. Inspect flicker, timing, legibility, RX and TX colours and code visibility. Confirm edits survive power cycling and cancellation leaves flash unchanged. Verify NORMAL restores dual watch. No hardware testing has been performed.

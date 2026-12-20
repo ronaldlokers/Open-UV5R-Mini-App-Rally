@@ -1,5 +1,6 @@
 #include "app/userapp.h"
 #include "store/name.h"
+#include "store/calib.h"
 
 #define APP_HOME 1
 #define APP_VERSION "1.5"
@@ -262,17 +263,43 @@ static void format_frequency(char *text, uint32_t freq)
     memcpy(p, " MHZ", 5);
 }
 
-static void draw_frequency(bool full, RadioState_t state)
+static const char *mode_text(const Vfo_t *vfo)
+{
+    if (vfo->wfm) return "WFM ";
+    switch (vfo->mod) {
+    case MOD_FM: return vfo->narrow ? "NFM " : "FM  ";
+    case MOD_AM: return "AM  ";
+    case MOD_USB: return "USB ";
+    case MOD_AUTO: return "AUTO";
+    default: return "--  ";
+    }
+}
+
+static void draw_channel_info(bool full, RadioState_t state)
 {
     static uint32_t previous;
     const Vfo_t *vfo = APP_Vfo();
+    static const char *last_power, *last_mode;
+    static uint8_t last_sql;
+    const char *power = vfo->rx_only ? "OFF " : vfo->power == POWER_LOW ? "LOW " : "HIGH";
+    const char *mode = mode_text(vfo);
+    if (full || power != last_power || mode != last_mode || vfo->squelch != last_sql) {
+        char sql[] = "SQL 0";
+        sql[4] += vfo->squelch;
+        UI_PrintString(power, 10, 65, LIGHT, BLACK, 1);
+        UI_PrintString(mode, 49, 65, LIGHT, BLACK, 1);
+        UI_PrintString(sql, 88, 65, LIGHT, BLACK, 1);
+        last_power = power;
+        last_mode = mode;
+        last_sql = vfo->squelch;
+    }
     uint32_t freq = state == RADIO_TX && vfo->tx_freq ? vfo->tx_freq : vfo->freq;
     if (!full && freq == previous) return;
     previous = freq;
     char text[16];
     format_frequency(text, freq);
-    if (!full) ST7735S_FillRect(0, 55, 128, 8, BLACK);
-    UI_PrintString(text, 64-3*length(text), 55, LIGHT, BLACK, 1);
+    if (!full) ST7735S_FillRect(0, 47, 128, 8, BLACK);
+    UI_PrintString(text, 64-3*length(text), 47, LIGHT, BLACK, 1);
 }
 
 static AppsResult_t tick(bool full)
@@ -306,12 +333,12 @@ static AppsResult_t tick(bool full)
     uint16_t color = state == RADIO_TX ? RED : state == RADIO_RX_OPEN ? GREEN : YELLOW;
     if (full || changed || shown_color != color) {
         unsigned scale = emergency ? 1 : 2;
-        unsigned y = emergency ? 1 : 32;
+        unsigned y = emergency ? 1 : 23;
         if (!full && changed) ST7735S_FillRect(emergency ? 1 : 0, y, emergency ? 60 : 128, 8*scale, BLACK);
         UI_PrintString(shown, emergency ? 1 : 64-3*scale*length(shown), y, color, BLACK, scale);
         shown_color = color;
     }
-    if (!emergency) draw_frequency(full, state);
+    if (!emergency) draw_channel_info(full, state);
     draw_status(full);
     if (full || bar) draw_bar();
     return APPS_STAY;
