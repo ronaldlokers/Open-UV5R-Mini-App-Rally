@@ -16,7 +16,7 @@ Press **V/M** to switch between channel memory and VFO. In memory mode, the Radi
 
 During reception, the speaker icon and active name or frequency turn green. During transmission, the antenna icon and active name or frequency turn red. The icon clears when the radio returns to idle.
 
-On Emergency codes, the A/B badge precedes the channel name or VFO frequency. The five entries stay visible during RX and TX. The orange footer keeps KP and its number together on the left and POST and its number together on the right.
+On Emergency codes, the A/B badge precedes the channel name or VFO frequency. A thin gray line with two pixels of space on each side separates the status bar from the five entries. All five stay visible during RX and TX. The orange footer keeps KP and its number together on the left and POST and its number together on the right.
 
 The top-right battery icon uses the firmware theme. By default, the outline is gray and the bars are green. The padlock appears to the left when the keypad is locked. The app rounds the charge up to the next quarter and shows a question mark if there is no reading. The Home App API exposes battery percentage but omits the calibrated low-battery and charging flags. Rally Home uses red at 25% or below and cannot show the charging bolt. The stock warning can appear at a different level.
 
@@ -84,7 +84,7 @@ sh check.sh "$fw"
 sha256sum rally.bin
 ```
 
-The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `f9442cd4aaca4f790b630ea8b7f24379ac6af6905e41107408b449073f2d5f76`. Run `node build.mjs "$fw"` for only the module.
+The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `c8da12d9313b8afffb98a34519649d3d1ae5dfc05db48f514dc2bec7a0b43956`. Run `node build.mjs "$fw"` for only the module.
 
 ## Verification
 

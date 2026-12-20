@@ -283,7 +283,9 @@ int main(void) {
     assert(screen[4][99]==WHITE && screen[3][121]==COLOR_RX);
     assert(screen[1][14]==ORANGE && screen[1][74]==BLACK);
     check_badge();
-    assert(screen[10][0]==BLACK && codes[1].color==YELLOW && codes[2].color==ORANGE);
+    for(int y=10;y<15;y++) for(int x=0;x<128;x++)
+        assert(screen[y][x]==(y==12 ? THEME_DEFAULT_DIM : BLACK));
+    assert(codes[1].color==YELLOW && codes[2].color==ORANGE);
     assert(screen[113][0]==BLACK && screen[114][0]==ORANGE && screen[127][127]==ORANGE);
     check_footer("KP 4","POST 475");
     preview("codes.ppm"); activity_test(true);
