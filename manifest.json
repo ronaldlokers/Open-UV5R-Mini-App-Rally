@@ -1,0 +1,12 @@
+{
+  "name": "RALLY HOME",
+  "title": "Rally Home",
+  "version": "1.7",
+  "author": "@ronaldlokers",
+  "category": "Tools",
+  "description": "Dutch home screen for rally marshals with channel status, KP and post numbers, and emergency codes.",
+  "warning": "Dual watch pauses while this app runs. The emergency text is provisional. Test on a spare radio before use.",
+  "system": "1.0.26",
+  "source": "rally.c",
+  "picture": "rally.png"
+}

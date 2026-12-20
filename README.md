@@ -66,6 +66,12 @@ For the v1.7 development build use [rally.c](rally.c). For the latest release do
 3. Open MENU → APPS → RALLY HOME (12-character firmware limit). Accept SET AS HOME with MENU or select it under MENU → SYSTEM → HOME APP.
 4. Hold EXIT at power-on to bypass Home for one boot. Select NORMAL under HOME APP to disable. Remove through the Apps page if desired.
 
+## Web installer preview
+
+[manifest.json](manifest.json) specifies [rally.png](rally.png), a 128 × 128 preview of the Radio page. `check.sh` refreshes it with the other screenshots. For the [installer catalog](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps#an-apps-folder), put `manifest.json`, `rally.c` and `rally.png` together in a folder named `rally`.
+
+Adding this repository directly by GitHub URL shows **RALL** on the card. The [installer for repository links](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/e57a9af1d36da32ea0b14f1b9fabf83d154a6d3b/web/sources.js#L101-L123) currently ignores the picture. For **Make an app**, keep opening just `rally.c`.
+
 ## Reproduce locally
 
 Linux, Git, curl, sha256sum, Node 26, a C11 compiler and ImageMagick 7. Run from this repository. Only the app is built.

@@ -11,3 +11,4 @@ cc -std=c11 -Wall -Wextra -Werror -ffunction-sections -Wl,--gc-sections -I"$fw/s
 for page in radio codes radio-rx codes-tx radio-vfo codes-vfo; do
     magick "$tmp/$page.ppm" -strip "$page.png"
 done
+cp radio.png rally.png
