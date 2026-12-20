@@ -291,7 +291,7 @@ int main(void) {
     assert(screen[2][14]==ORANGE && screen[2][74]==COLOR_BAR);
     check_badge();
     for(int y=UI_BAR_H;y<15;y++) for(int x=0;x<128;x++)
-        assert(screen[y][x]==(y==12 ? THEME_DEFAULT_DIM : BLACK));
+        assert(screen[y][x]==BLACK);
     assert(codes[1].color==YELLOW && codes[2].color==ORANGE);
     assert(screen[113][0]==BLACK && screen[114][0]==ORANGE && screen[127][127]==ORANGE);
     check_footer("KP 4","POST 475");

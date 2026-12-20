@@ -418,7 +418,6 @@ static AppsResult_t tick(bool full)
         ST7735S_FillRect(0, 0, 128, UI_BAR_H, status_bg);
         ST7735S_FillRect(0, UI_BAR_H, 128, (emergency ? CODES_BAR_Y : RADIO_BAR_Y)-UI_BAR_H, BLACK);
         if (emergency) {
-            ST7735S_FillRect(0, 12, 128, 1, THEME_DEFAULT_DIM);
             for (unsigned j = 0; j < sizeof codes / sizeof codes[0]; ++j) {
                 unsigned y = 15 + 20*j;
                 UI_PrintString(codes[j].code, 1, y, codes[j].color, BLACK, 1);
