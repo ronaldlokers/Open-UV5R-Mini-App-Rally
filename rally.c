@@ -22,6 +22,7 @@ static Settings saved;
 static const StorageFeature_t *store;
 static const MenuFeature_t *menu;
 static const InputFeature_t *input;
+static const ThemeFeature_t *theme;
 static int ab;
 static bool emergency, redraw, bar;
 static enum { READY, WAIT_IDLE, RETRY, FAILED } save_state;
@@ -108,6 +109,7 @@ static void enter(void)
     store = SYS_Feature(SYS_FEATURE_STORE, 1);
     menu = SYS_Feature(SYS_FEATURE_MENU, 1);
     input = SYS_Feature(SYS_FEATURE_INPUT, 1);
+    theme = SYS_Feature(SYS_FEATURE_THEME, 1);
     ab = find_ab();
     if (!store || store->load(RECORD, &saved, sizeof saved) != sizeof saved)
         saved = (Settings){"00", "000"};
@@ -182,22 +184,25 @@ static const char *display_number(const char *s)
     return s;
 }
 
+enum { RADIO_BAR_Y = 80, CODES_BAR_Y = 114 };
+
 static void draw_bar(void)
 {
-    int y = emergency ? 10 : 80;
-    ST7735S_FillRect(0, y, 128, emergency ? 14 : 48, ORANGE);
+    int y = emergency ? CODES_BAR_Y : RADIO_BAR_Y;
+    ST7735S_FillRect(0, y, 128, 128-y, ORANGE);
     for (unsigned i = 0; i < 2; ++i) {
         const char *label = i ? "POST" : "KP";
         const char *value = display_number(i ? saved.post : saved.kp);
         if (editing == i+1)
             value = save_state == FAILED ? "FOUT" : save_state == READY ? draft : "WACHT";
-        int x = i * 64;
         if (emergency) {
-            UI_PrintString(label, x+3, 13, BLACK, ORANGE, 1);
-            UI_PrintString(value, x+(i ? 61 : 45)-6*length(value), 13, BLACK, ORANGE, 1);
+            int x = i ? 127-6*(length(label)+1+length(value)) : 1;
+            int end = UI_PrintString(label, x, y+3, BLACK, ORANGE, 1);
+            UI_PrintString(value, end+6, y+3, BLACK, ORANGE, 1);
         } else {
-            UI_PrintString(label, x+32-3*length(label), 87, BLACK, ORANGE, 1);
-            UI_PrintString(value, x+32-6*length(value), 103, BLACK, ORANGE, 2);
+            int center = i * 64 + 32;
+            UI_PrintString(label, center-3*length(label), 87, BLACK, ORANGE, 1);
+            UI_PrintString(value, center-6*length(value), 103, BLACK, ORANGE, 2);
         }
     }
     bar = false;
@@ -215,26 +220,36 @@ static bool update_name(char *dest, const char *name, unsigned limit)
     return changed;
 }
 
+// Open UV-5R Mini assets/icons, one 9-bit row per word. Apps cannot call UI_DrawIcon.
+static void draw_icon(unsigned x, unsigned y, const uint16_t *icon, uint16_t color)
+{
+    ST7735S_SetWindow(x, y, 9, 9);
+    for (unsigned row = 0; row < 9; ++row)
+        for (unsigned bit = 0x100; bit; bit >>= 1)
+            ST7735S_PushPixel(icon[row] & bit ? color : BLACK);
+    ST7735S_End();
+}
+
 static void draw_status(bool full)
 {
     static char device[NAME_LEN+1], last_side;
-    char side[2] = {APP_Side(), 0};
+    char side = APP_Side();
     if (!emergency && (update_name(device, gRadioName, NAME_LEN) || full)) {
         if (!full) ST7735S_FillRect(1, 1, NAME_LEN*6, 8, BLACK);
         UI_PrintString(device, 1, 1, WHITE, BLACK, 1);
     }
-    if (full || side[0] != last_side) {
-        unsigned x = 2, y = emergency ? 0 : 16;
-        ST7735S_FillRect(x, y, 10, 10, WHITE);
-        UI_PrintString(side, x+2, y+1, BLACK, WHITE, 1);
-        last_side = side[0];
+    if (full || side != last_side) {
+        static const uint16_t side_a[] = {0x0fe, 0x1c7, 0x1bb, 0x1bb, 0x1bb, 0x183, 0x1bb, 0x1bb, 0x0fe};
+        static const uint16_t side_b[] = {0x0fe, 0x187, 0x1bb, 0x1bb, 0x187, 0x1bb, 0x1bb, 0x187, 0x0fe};
+        draw_icon(2, emergency ? 0 : 16, side == 'B' ? side_b : side_a,
+                  theme ? theme->get(THEME_ACCENT) : COLOR_ACCENT);
+        last_side = side;
     }
     static int last_bars;
     static bool last_locked;
     int bars = BATTERY_Raw() ? (BATTERY_Percent() + 24) / 25 : -1;
     bool locked = menu && menu->keylock(-1);
     if (full || bars != last_bars) {
-        const ThemeFeature_t *theme = SYS_Feature(SYS_FEATURE_THEME, 1);
         // shortcut: approximate low battery at 25%, use BATTERY_Low() when exported.
         bool low = bars == 0 || bars == 1;
         uint16_t fill = theme ? theme->get(low ? THEME_TX : THEME_RX) : (low ? COLOR_TX : COLOR_RX);
@@ -324,28 +339,26 @@ static void draw_meter(bool full, RadioState_t state)
                          i >= bars ? THEME_DEFAULT_FAINT : state == RADIO_TX ? RED : GREEN);
 }
 
-static void draw_channel_info(bool full, RadioState_t state)
+static void draw_label(bool full, int channel, uint32_t freq)
 {
-    static uint32_t previous;
     static int last_channel;
-    const Vfo_t *vfo = APP_Vfo();
-    draw_tags(full, vfo);
-    draw_meter(full, state);
-    int channel = APP_Channel();
-    uint32_t freq = state == RADIO_TX && vfo->tx_freq ? vfo->tx_freq : vfo->freq;
-    if (!full && freq == previous && channel == last_channel) return;
-    previous = freq;
-    last_channel = channel;
+    static uint32_t last_freq;
+    bool new_label = full || channel != last_channel;
     char text[11] = "VFO";
-    if (channel >= 0) UI_FormatDec(text, channel+1, 3);
-    UI_PrintString(text, 14, 17, WHITE, BLACK, 1);
-    format_frequency(text, freq);
+    if (new_label) {
+        if (channel >= 0) UI_FormatDec(text, channel+1, 3);
+        UI_PrintString(text, 14, 17, WHITE, BLACK, 1);
+        last_channel = channel;
+    }
+    if (!new_label && (channel < 0 || freq == last_freq)) return;
     if (!full) ST7735S_FillRect(34, 17, 60, 8, BLACK);
-    UI_PrintString(text, 34, 17, WHITE, BLACK, 1);
+    if (channel >= 0) {
+        format_frequency(text, freq);
+        UI_PrintString(text, 34, 17, WHITE, BLACK, 1);
+        last_freq = freq;
+    }
 }
 
-// Open UV-5R Mini assets/icons/state_{rx,tx}.txt, one 9-bit row per word.
-// The app API exports the LCD window functions but not UI_DrawIcon.
 static void draw_activity(RadioState_t state, uint16_t color)
 {
     static const uint16_t rx[] = {0x020, 0x064, 0x1e2, 0x1ea, 0x1ea, 0x1e2, 0x064, 0x020, 0x000};
@@ -356,11 +369,7 @@ static void draw_activity(RadioState_t state, uint16_t color)
         return;
     }
     const uint16_t *icon = state == RADIO_TX ? tx : rx;
-    ST7735S_SetWindow(x, y, 9, 9);
-    for (unsigned row = 0; row < 9; ++row)
-        for (unsigned bit = 0x100; bit; bit >>= 1)
-            ST7735S_PushPixel(icon[row] & bit ? color : BLACK);
-    ST7735S_End();
+    draw_icon(x, y, icon, color);
 }
 
 static void draw_name(uint16_t color)
@@ -396,23 +405,27 @@ static AppsResult_t tick(bool full)
     }
     full |= redraw;
     redraw = false;
-    const char *name = APP_ChannelMode() ? APP_ChannelName() : "VFO";
+    RadioState_t state = RADIO_State();
+    const Vfo_t *vfo = APP_Vfo();
+    uint32_t freq = state == RADIO_TX && vfo->tx_freq ? vfo->tx_freq : vfo->freq;
+    int channel = APP_Channel();
+    char frequency[11];
+    const char *name = channel < 0 ? UI_FormatFreq(frequency, freq) : APP_ChannelName();
     if (!name || !*name) name = "--";
     bool changed = update_name(shown, name, emergency ? 10 : 12);
     if (full) {
-        ST7735S_FillRect(0, 0, 128, emergency ? 10 : 80, BLACK);
+        ST7735S_FillRect(0, 0, 128, emergency ? CODES_BAR_Y : RADIO_BAR_Y, BLACK);
         if (emergency) {
-            ST7735S_FillRect(0, 24, 128, 104, BLACK);
             for (unsigned j = 0; j < sizeof codes / sizeof codes[0]; ++j) {
-                unsigned y = 26 + 20*j;
+                unsigned y = 12 + 20*j;
                 UI_PrintString(codes[j].code, 1, y, codes[j].color, BLACK, 1);
                 UI_PrintString(codes[j].description, 31, y, WHITE, BLACK, 1);
                 UI_PrintString(codes[j].instruction, 31, y+9, LIGHT, BLACK, 1);
             }
         }
     }
-    RadioState_t state = RADIO_State();
-    uint16_t color = state == RADIO_TX ? RED : state == RADIO_RX_OPEN ? GREEN : ORANGE;
+    uint16_t idle = channel < 0 ? WHITE : ORANGE;
+    uint16_t color = state == RADIO_TX ? RED : state == RADIO_RX_OPEN ? GREEN : idle;
     if (full || shown_color != color) draw_activity(state, color);
     if (full || changed || shown_color != color) {
         if (!full && changed)
@@ -420,7 +433,11 @@ static AppsResult_t tick(bool full)
         draw_name(color);
         shown_color = color;
     }
-    if (!emergency) draw_channel_info(full, state);
+    if (!emergency) {
+        draw_label(full, channel, freq);
+        draw_tags(full, vfo);
+        draw_meter(full, state);
+    }
     draw_status(full);
     if (full || bar) draw_bar();
     return APPS_STAY;
