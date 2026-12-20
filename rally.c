@@ -143,7 +143,7 @@ static AppsResult_t key(KEY_Code_t k)
     } else if (k == KEY_ACT_MENU) return APPS_EXIT;
     else if (k == KEY_ACT_UP || k == KEY_ACT_DOWN) APP_Step(k == KEY_ACT_UP ? 1 : -1);
     else if (k == KEY_ACT_VM) APP_SetChannelMode(!APP_ChannelMode());
-    else if (k == KEY_ACT_AB && ab >= 0 && APP_Side() == 'B') menu->put(ab, "0");
+    else if (k == KEY_ACT_AB && ab >= 0) menu->put(ab, APP_Side() == 'A' ? "1" : "0");
     else if (k == KEY_ACT_EXIT || k == KEY_1 || k == KEY_2) {
         pending = k;
         started = gAppsUptimeMs;
@@ -177,8 +177,7 @@ static AppsResult_t tick(bool full)
     poll_press();
     full |= redraw;
     redraw = false;
-    const char *name = APP_Side() != 'A' ? "KIES A" :
-                       APP_ChannelMode() ? APP_ChannelName() : "VFO";
+    const char *name = APP_ChannelMode() ? APP_ChannelName() : "VFO";
     if (!name || !*name) name = "--";
     bool changed = false;
     for (unsigned j = 0; j <= 10; ++j) {

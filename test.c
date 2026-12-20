@@ -141,12 +141,16 @@ int main(void) {
     assert(!strcmp(saved.kp,"04") && !strcmp(saved.post,"475"));
     key(KEY_UP); assert(steps==1);
     key(KEY_AB); tick(false);
+    assert(active && !strcmp(shown,channels[1]));
+    activity_test(false);
+    key(KEY_AB); tick(false);
     assert(!active && !strcmp(shown,channels[0]) && shown_color==YELLOW);
     preview("radio.ppm"); activity_test(false);
     key(KEY_EXIT); tick(false); assert(emergency);
     preview("codes.ppm"); activity_test(true);
     key(KEY_DOWN); assert(!steps);
-    active=1; tick(false); assert(!strcmp(shown,"KIES A"));
+    key(KEY_AB); tick(false); assert(active && !strcmp(shown,channels[1]));
+    activity_test(true);
     key(KEY_AB); tick(false); assert(!active && !strcmp(shown,channels[0]));
     channels[0]="123456789012"; tick(false);
     assert(!strcmp(shown,"1234567890"));
