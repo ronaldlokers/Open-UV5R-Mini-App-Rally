@@ -1,4 +1,4 @@
-# Rally Home v1.7 (development)
+# Rally Home v1.7
 
 Standalone Home App for Open-UV5R-Mini 1.0.26. **Experimental. Test on a spare radio before use.** The Dutch emergency text is provisional, has no official validation and must be checked with the event safety lead. Edit the single `codes` table in rally.c and repeat the layout tests before deployment.
 
@@ -59,7 +59,7 @@ SYS_Feature revision 1 tables INPUT, MENU and STORE supply unclaimed contact lev
 
 ## Install, update and recover
 
-For the v1.7 development build use [rally.c](rally.c). For the latest release download [rally.c from v1.6](https://github.com/ronaldlokers/Open-UV5R-Mini-App-Rally/releases/download/v1.6/rally.c). For an update, use the same installation steps with the new source. Keep the existing app installed to avoid erasing its settings. Verify KP and POST after restarting.
+Download [rally.c from v1.7](https://github.com/ronaldlokers/Open-UV5R-Mini-App-Rally/releases/download/v1.7/rally.c) for installation. For an update, use the same installation steps with the new source. Keep the existing app installed to avoid erasing its settings. Verify KP and POST after restarting.
 
 1. On a spare radio already running compatible Open-UV5R-Mini 1.0.26, back up settings and channels first. Review [upstream instructions](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/MAKE-APPS.md).
 2. In Chrome or Edge open [Make an app](https://megathelegend.github.io/Open-UV5R-Mini/remote.html#make). Open rally.c alone and Build. Connect the spare with the supported cable, review the installer warning, choose Build and install and follow the MENU restart prompt. The installer builds for the connected radio and allocates its app slot. rally.bin is the compiled module for inspection, never a firmware image or a raw flash input.
