@@ -8,7 +8,7 @@ Standalone Home App for Open-UV5R-Mini 1.0.26. **Experimental. Test on a spare r
 
 ## Display
 
-Both pages show the active channel in yellow while idle, green during reception (open squelch) and red during transmission. The emergency text stays visible. The top-right battery icon shows up to four bars using BATTERY_Raw and BATTERY_Percent. Each bar represents a quarter of capacity, rounded up. A question mark indicates a missing reading. A padlock appears immediately to the left when the firmware keypad lock is on.
+Both pages show the active channel in orange while idle, green during reception (open squelch) and red during transmission. The KP and POST bar and the high-power badge use the same orange. The emergency text stays visible with its own colors, including yellow for code 10 and orange for code 100. The top-right battery icon shows up to four bars using BATTERY_Raw and BATTERY_Percent. Each bar represents a quarter of capacity, rounded up. A question mark indicates a missing reading. A padlock appears immediately to the left when the firmware keypad lock is on.
 
 The Radio page follows the [stock single-channel layout](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/e57a9af1d36da32ea0b14f1b9fabf83d154a6d3b/src/ui/screen_main.c). The top row of the channel panel shows the active side, memory number or VFO, frequency in MHz and a seven-bar signal meter. Full red bars indicate TX and do not measure output power. Below the name, badges show modulation, bandwidth (W or N), configured power (H, L or OFF) and squelch (SQ0–SQ9). Broadcast WFM has only a mode badge.
 
@@ -74,7 +74,7 @@ sh check.sh "$fw"
 sha256sum rally.bin
 ```
 
-The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `a359e1d784706ffc1e6af23ceff9e777caf7cd31a2a21c93d91f893a7fd776ee`. Run `node build.mjs "$fw"` for only the module.
+The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `07b9e2041eb6485af7ae7db1fc57bbb27f45e75843c337f6586dee2eb43fc72c`. Run `node build.mjs "$fw"` for only the module.
 
 ## Verification
 

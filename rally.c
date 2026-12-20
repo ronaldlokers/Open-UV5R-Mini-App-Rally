@@ -185,7 +185,7 @@ static const char *display_number(const char *s)
 static void draw_bar(void)
 {
     int y = emergency ? 10 : 80;
-    ST7735S_FillRect(0, y, 128, emergency ? 14 : 48, YELLOW);
+    ST7735S_FillRect(0, y, 128, emergency ? 14 : 48, ORANGE);
     for (unsigned i = 0; i < 2; ++i) {
         const char *label = i ? "POST" : "KP";
         const char *value = display_number(i ? saved.post : saved.kp);
@@ -193,11 +193,11 @@ static void draw_bar(void)
             value = save_state == FAILED ? "FOUT" : save_state == READY ? draft : "WACHT";
         int x = i * 64;
         if (emergency) {
-            UI_PrintString(label, x+3, 13, BLACK, YELLOW, 1);
-            UI_PrintString(value, x+(i ? 61 : 45)-6*length(value), 13, BLACK, YELLOW, 1);
+            UI_PrintString(label, x+3, 13, BLACK, ORANGE, 1);
+            UI_PrintString(value, x+(i ? 61 : 45)-6*length(value), 13, BLACK, ORANGE, 1);
         } else {
-            UI_PrintString(label, x+32-3*length(label), 87, BLACK, YELLOW, 1);
-            UI_PrintString(value, x+32-6*length(value), 103, BLACK, YELLOW, 2);
+            UI_PrintString(label, x+32-3*length(label), 87, BLACK, ORANGE, 1);
+            UI_PrintString(value, x+32-6*length(value), 103, BLACK, ORANGE, 2);
         }
     }
     bar = false;
@@ -292,7 +292,7 @@ static void draw_tags(bool full, const Vfo_t *v)
     if (v->wfm) return;
     x = tag(x, v->narrow ? "N" : "W", THEME_DEFAULT_INFO);
     bool high = !v->rx_only && v->power == POWER_HIGH;
-    tag(x, v->rx_only ? "OFF" : high ? "H" : "L", high ? THEME_DEFAULT_WARN : THEME_DEFAULT_INFO);
+    tag(x, v->rx_only ? "OFF" : high ? "H" : "L", high ? ORANGE : THEME_DEFAULT_INFO);
     char sql[] = "SQ0";
     sql[2] += v->squelch;
     tag(107, sql, WHITE);
@@ -387,7 +387,7 @@ static AppsResult_t tick(bool full)
         }
     }
     RadioState_t state = RADIO_State();
-    uint16_t color = state == RADIO_TX ? RED : state == RADIO_RX_OPEN ? GREEN : YELLOW;
+    uint16_t color = state == RADIO_TX ? RED : state == RADIO_RX_OPEN ? GREEN : ORANGE;
     if (full || changed || shown_color != color) {
         if (!full && changed)
             ST7735S_FillRect(1, emergency ? 1 : 38, emergency ? 60 : 127, emergency ? 8 : 16, BLACK);

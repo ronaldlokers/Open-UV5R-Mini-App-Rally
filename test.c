@@ -122,11 +122,11 @@ static void activity_test(bool page) {
         tick(false);
         uint16_t expected=state==RADIO_TX ? RED : GREEN;
         assert(shown_color==expected && emergency==page);
-        int height=page ? 10 : 80;
+        int height=page ? 10 : 54;
         int pixels=0;
         for(int y=0;y<128;y++) for(int x=0;x<128;x++) {
             if(!page && y>=17 && y<26 && x>=105) continue;
-            if(y<height && before[y][x]==YELLOW) {
+            if(y<height && before[y][x]==ORANGE) {
                 assert(screen[y][x]==expected);
                 ++pixels;
             } else assert(screen[y][x]==before[y][x]);
@@ -179,10 +179,11 @@ int main(void) {
     assert(different);
     activity_test(false);
     key(KEY_AB); tick(false);
-    assert(!active && !strcmp(shown,channels[0]) && shown_color==YELLOW);
+    assert(!active && !strcmp(shown,channels[0]) && shown_color==ORANGE);
     channels[0]="ABCDEFGHIJKL"; tick(false);
-    assert(!strcmp(shown,channels[0]) && screen[46][11]==YELLOW);
+    assert(!strcmp(shown,channels[0]) && screen[46][11]==ORANGE);
     channels[0]="KNAF 1"; tick(false);
+    assert(screen[80][0]==ORANGE && screen[65][32]==ORANGE);
     preview("radio.ppm"); activity_test(false);
     uint16_t settings[8][128];
     memcpy(settings,screen+65,sizeof settings);
@@ -211,8 +212,9 @@ int main(void) {
     keys=0; tick(false); assert(emergency);
     locked=true; battery=100; tick(false);
     assert(screen[4][99]==WHITE && screen[3][121]==WHITE);
-    assert(screen[1][1]==YELLOW && screen[1][70]==BLACK);
+    assert(screen[1][1]==ORANGE && screen[1][70]==BLACK);
     for(int y=0;y<10;y++) assert(!memcmp(badge[y],screen[y]+84,sizeof badge[y]));
+    assert(screen[10][0]==ORANGE && codes[1].color==YELLOW && codes[2].color==ORANGE);
     preview("codes.ppm"); activity_test(true);
     channels[0]="ABCDEFGHIJKL"; tick(false);
     assert(screen[4][99]==WHITE && screen[3][121]==WHITE);
