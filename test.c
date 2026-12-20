@@ -93,29 +93,45 @@ static void hold(KEY_Code_t k) {
     tick(false);
     keys=0;
 }
-static void tx_test(bool page) {
+static void activity_test(bool page) {
     uint16_t before[128][128];
     memcpy(before,screen,sizeof screen);
     draws=0;
-    state=RADIO_RX_OPEN;
     tick(false);
     assert(!draws);
-    state=RADIO_TX;
-    tick(false);
-    assert(colors[active]==RED && emergency==page);
-    assert(!memcmp(before+80,screen+80,48*sizeof screen[0]));
-    if(page) assert(!memcmp(before+10,screen+10,118*sizeof screen[0]));
-    state=RADIO_RX;
-    tick(false);
-    assert(!memcmp(before,screen,sizeof screen));
+    RadioState_t activity[] = {RADIO_RX_OPEN, RADIO_TX};
+    for (int i=0;i<2;i++) {
+        state=activity[i];
+        tick(false);
+        assert(shown_color==RED && emergency==page);
+        int height=page ? 10 : 80;
+        int red=0;
+        for(int y=0;y<128;y++) for(int x=0;x<128;x++) {
+            if(y<height && before[y][x]==YELLOW) {
+                assert(screen[y][x]==RED);
+                ++red;
+            } else assert(screen[y][x]==before[y][x]);
+        }
+        assert(red);
+        state=RADIO_RX;
+        tick(false);
+        assert(!memcmp(before,screen,sizeof screen));
+    }
 }
 int main(void) {
     memset(&flash,'9',sizeof flash);
     enter(); tick(true);
-    assert(!emergency && !strcmp(saved.kp,"00") && !strcmp(saved.post,"0"));
-    hold(KEY_1); key(KEY_0); key(KEY_MENU); assert(!writes && editing);
+    assert(!emergency && !strcmp(saved.kp,"00") && !strcmp(saved.post,"000"));
+    flash=(Settings){"12","7"}; enter(); assert(!strcmp(saved.post,"007"));
+    flash=(Settings){"12","75"}; enter(); assert(!strcmp(saved.post,"075"));
+    flash=(Settings){"12","1234"}; enter();
+    assert(!strcmp(saved.post,"000") && !strcmp(saved.kp,"12") && !writes);
+    hold(KEY_1); key(KEY_MENU); assert(!writes && editing);
     key(KEY_4); key(KEY_MENU);
-    hold(KEY_2); key(KEY_4); key(KEY_7); key(KEY_5);
+    assert(!editing && !strcmp(saved.kp,"04"));
+    hold(KEY_2); key(KEY_4); key(KEY_7); key(KEY_MENU);
+    assert(editing && !strcmp(draft,"47_") && writes==1);
+    key(KEY_5);
     refuse=true; key(KEY_MENU); assert(failed && writes==1);
     refuse=false; key(KEY_MENU);
     hold(KEY_1); key(KEY_0); key(KEY_4); key(KEY_MENU);
@@ -124,20 +140,19 @@ int main(void) {
     enter(); tick(true);
     assert(!strcmp(saved.kp,"04") && !strcmp(saved.post,"475"));
     key(KEY_UP); assert(steps==1);
-    key(KEY_AB); tick(false); key(KEY_AB); tick(false);
-    assert(!strcmp(names[0],channels[0]) && !strcmp(names[1],channels[1]));
-    assert(colors[0]==YELLOW && colors[1]==GREY);
-    preview("radio.ppm"); tx_test(false);
+    key(KEY_AB); tick(false);
+    assert(!active && !strcmp(shown,channels[0]) && shown_color==YELLOW);
+    preview("radio.ppm"); activity_test(false);
     key(KEY_EXIT); tick(false); assert(emergency);
-    preview("codes.ppm"); tx_test(true);
+    preview("codes.ppm"); activity_test(true);
     key(KEY_DOWN); assert(!steps);
-    key(KEY_AB); tick(false); tx_test(true);
-    channels[1]="ABCDEFGHIJKL"; tick(false);
-    key(KEY_AB); channels[0]="123456789012"; tick(false);
-    assert(!strcmp(names[0],"1234567890") && !strcmp(names[1],"ABCDEFGHIJ"));
-    channels[0]=""; tick(false); assert(!strcmp(names[0],"--"));
+    active=1; tick(false); assert(!strcmp(shown,"KIES A"));
+    key(KEY_AB); tick(false); assert(!active && !strcmp(shown,channels[0]));
+    channels[0]="123456789012"; tick(false);
+    assert(!strcmp(shown,"1234567890"));
+    channels[0]=""; tick(false); assert(!strcmp(shown,"--"));
     hold(KEY_2); key(KEY_1); key(KEY_2); key(KEY_3); key(KEY_4); key(KEY_5); key(KEY_MENU);
-    assert(!strcmp(saved.post,"1234"));
+    assert(!strcmp(saved.post,"123"));
     hold(KEY_EXIT); assert(!emergency);
     hold(KEY_EXIT); assert(!emergency);
     assert(key(KEY_MENU)==APPS_EXIT);

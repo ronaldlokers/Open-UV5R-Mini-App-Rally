@@ -3,7 +3,7 @@
 #define APP_HOME 1
 #define APP_VERSION "1.0"
 #define RECORD 0x4C515201u
-enum { BLACK=0, WHITE=0xffff, YELLOW=0xffe0, GREY=0x8410, LIGHT=0xc618,
+enum { BLACK=0, WHITE=0xffff, YELLOW=0xffe0, LIGHT=0xc618,
        RED=0xf800, ORANGE=0xfc00 };
 
 // Provisional wording only. Verify with rally officials before use.
@@ -22,11 +22,11 @@ static const MenuFeature_t *menu;
 static const InputFeature_t *input;
 static int ab;
 static bool emergency, redraw, bar, failed;
-static char names[2][11], draft[5];
+static char shown[11], draft[4];
 static unsigned editing, count;
 static KEY_Code_t pending;
 static uint32_t started;
-static uint16_t colors[2];
+static uint16_t shown_color;
 
 static unsigned length(const char *s)
 {
@@ -44,7 +44,12 @@ static bool digits(const char *s, unsigned min, unsigned max)
 
 static void confirm(void)
 {
-    if (!count || (editing == 1 && count != 2)) return;
+    if (!count || (editing == 2 && count != 3)) return;
+    if (editing == 1 && count == 1) {
+        draft[1] = draft[0];
+        draft[0] = '0';
+        ++count;
+    }
     Settings next = saved;
     char *dst = editing == 1 ? next.kp : next.post;
     bool changed = false;
@@ -82,10 +87,16 @@ static void enter(void)
     menu = SYS_Feature(SYS_FEATURE_MENU, 1);
     input = SYS_Feature(SYS_FEATURE_INPUT, 1);
     ab = find_ab();
-    if (!store || store->load(RECORD, &saved, sizeof saved) != sizeof saved ||
-        !digits(saved.kp, 2, 2) || !digits(saved.post, 1, 4))
-        saved = (Settings){"00", "0"};
-    memset(names, 0, sizeof names);
+    if (!store || store->load(RECORD, &saved, sizeof saved) != sizeof saved)
+        saved = (Settings){"00", "000"};
+    if (!digits(saved.kp, 2, 2)) memcpy(saved.kp, "00", 3);
+    // Keep the original record size and pad shorter legacy posts without writing flash.
+    if (!digits(saved.post, 1, 3)) memcpy(saved.post, "000", 4);
+    for (unsigned n = length(saved.post); n < 3; ++n) {
+        for (unsigned i = n; i > 0; --i) saved.post[i] = saved.post[i-1];
+        saved.post[0] = '0';
+        saved.post[n+1] = 0;
+    }
     emergency = false;
     editing = 0;
     pending = KEY_INVALID;
@@ -100,7 +111,8 @@ static void finish_press(bool held)
         redraw = true;
     } else if (held) {
         editing = pending == KEY_1 ? 1 : 2;
-        draft[0] = count = 0;
+        count = 0;
+        memcpy(draft, editing == 1 ? "__" : "___", editing + 2);
         failed = false;
         bar = true;
     }
@@ -123,16 +135,15 @@ static AppsResult_t key(KEY_Code_t k)
         int d = KEY_Digit(k);
         if (k == KEY_ACT_EXIT) editing = 0;
         else if (k == KEY_ACT_MENU) confirm();
-        else if (d >= 0 && count < (editing == 1 ? 2u : 4u)) {
+        else if (d >= 0 && count < (editing == 1 ? 2u : 3u)) {
             draft[count++] = '0' + d;
-            draft[count] = 0;
             failed = false;
         }
         bar = true;
     } else if (k == KEY_ACT_MENU) return APPS_EXIT;
     else if (k == KEY_ACT_UP || k == KEY_ACT_DOWN) APP_Step(k == KEY_ACT_UP ? 1 : -1);
     else if (k == KEY_ACT_VM) APP_SetChannelMode(!APP_ChannelMode());
-    else if (k == KEY_ACT_AB && ab >= 0) menu->put(ab, APP_Side() == 'A' ? "1" : "0");
+    else if (k == KEY_ACT_AB && ab >= 0 && APP_Side() == 'B') menu->put(ab, "0");
     else if (k == KEY_ACT_EXIT || k == KEY_1 || k == KEY_2) {
         pending = k;
         started = gAppsUptimeMs;
@@ -148,7 +159,7 @@ static void draw_bar(void)
     for (unsigned i = 0; i < 2; ++i) {
         const char *label = i ? "POST" : "KP";
         const char *value = i ? saved.post : saved.kp;
-        if (editing == i+1) value = failed ? "FOUT" : count ? draft : i ? "____" : "__";
+        if (editing == i+1) value = failed ? "FOUT" : draft;
         int x = i * 64;
         if (emergency) {
             UI_PrintString(label, x+3, 13, BLACK, YELLOW, 1);
@@ -166,14 +177,14 @@ static AppsResult_t tick(bool full)
     poll_press();
     full |= redraw;
     redraw = false;
-    unsigned side = APP_Side() == 'B';
-    const char *name = APP_ChannelMode() ? APP_ChannelName() : "VFO";
+    const char *name = APP_Side() != 'A' ? "KIES A" :
+                       APP_ChannelMode() ? APP_ChannelName() : "VFO";
     if (!name || !*name) name = "--";
     bool changed = false;
     for (unsigned j = 0; j <= 10; ++j) {
         char c = j < 10 ? name[j] : 0;
-        if (names[side][j] != c) changed = true;
-        names[side][j] = c;
+        if (shown[j] != c) changed = true;
+        shown[j] = c;
         if (!c) break;
     }
     if (full) {
@@ -188,17 +199,14 @@ static AppsResult_t tick(bool full)
             }
         }
     }
-    for (unsigned i = 0; i < 2; ++i) {
-        uint16_t color = i != side ? GREY : RADIO_State() == RADIO_TX ? RED : YELLOW;
-        bool rename = i == side && changed;
-        if (!full && !rename && colors[i] == color) continue;
-        colors[i] = color;
-        const char *s = names[i][0] ? names[i] : "--";
-        int y = emergency ? 1 : 12+40*i;
-        if (!full && rename)
-            ST7735S_FillRect(emergency ? 64*i : 0, y, emergency ? 64 : 128, emergency ? 8 : 16, BLACK);
-        int x = emergency ? (i ? 127-6*length(s) : 1) : 4;
-        UI_PrintString(s, x, y, color, BLACK, emergency ? 1 : 2);
+    RadioState_t state = RADIO_State();
+    uint16_t color = state == RADIO_TX || state == RADIO_RX_OPEN ? RED : YELLOW;
+    if (full || changed || shown_color != color) {
+        unsigned scale = emergency ? 1 : 2;
+        unsigned y = emergency ? 1 : 32;
+        if (!full && changed) ST7735S_FillRect(0, y, 128, 8*scale, BLACK);
+        UI_PrintString(shown, 64-3*scale*length(shown), y, color, BLACK, scale);
+        shown_color = color;
     }
     if (full || bar) draw_bar();
     return APPS_STAY;
