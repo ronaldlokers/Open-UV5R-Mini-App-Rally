@@ -138,7 +138,8 @@ int main(void) {
     hold(KEY_1); key(KEY_MENU); assert(!writes && editing);
     key(KEY_4); key(KEY_MENU);
     assert(!editing && !strcmp(saved.kp,"04"));
-    hold(KEY_2); key(KEY_4); key(KEY_7); key(KEY_MENU);
+    hold(KEY_2); key(KEY_MENU); assert(editing && writes==1);
+    key(KEY_4); key(KEY_7);
     assert(editing && !strcmp(draft,"47_") && writes==1);
     key(KEY_5);
     refuse=true; key(KEY_MENU); assert(failed && writes==1);
@@ -187,6 +188,16 @@ int main(void) {
     keys=INPUT_BIT(KEY_MENU); assert(key(KEY_MENU)==APPS_STAY);
     gAppsUptimeMs+=500; assert(tick(false)==APPS_EXIT && !emergency);
     keys=0;
+    enter();
+    hold(KEY_2); key(KEY_7); key(KEY_MENU);
+    assert(!editing && !strcmp(flash.post,"007"));
+    enter(); assert(!strcmp(display_number(saved.post),"7"));
+    hold(KEY_2); key(KEY_4); key(KEY_2); key(KEY_MENU);
+    assert(!editing && !strcmp(flash.post,"042"));
+    enter(); assert(!strcmp(display_number(saved.post),"42"));
+    int previous=writes;
+    hold(KEY_2); key(KEY_0); key(KEY_4); key(KEY_2); key(KEY_MENU);
+    assert(!editing && writes==previous);
     missing=true; enter(); key(KEY_MENU); tick(false); assert(emergency);
     assert(key(KEY_EXIT)==APPS_EXIT);
     puts("Host checks passed");

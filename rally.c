@@ -1,7 +1,8 @@
 #include "app/userapp.h"
 
 #define APP_HOME 1
-#define APP_VERSION "1.2"
+// Release 1.2.1 uses the next two-part installer version.
+#define APP_VERSION "1.3"
 #define RECORD 0x4C515201u
 enum { BLACK=0, WHITE=0xffff, YELLOW=0xffe0, LIGHT=0xc618,
        GREEN=0x07e0, RED=0xf800, ORANGE=0xfc00 };
@@ -42,14 +43,21 @@ static bool digits(const char *s, unsigned min, unsigned max)
     return n >= min && !s[n];
 }
 
+static void pad_number(char *s, unsigned n, unsigned width)
+{
+    for (; n < width; ++n) {
+        for (unsigned i = n; i > 0; --i) s[i] = s[i-1];
+        s[0] = '0';
+    }
+    s[width] = 0;
+}
+
 static void confirm(void)
 {
-    if (!count || (editing == 2 && count != 3)) return;
-    if (editing == 1 && count == 1) {
-        draft[1] = draft[0];
-        draft[0] = '0';
-        ++count;
-    }
+    if (!count) return;
+    unsigned width = editing == 1 ? 2 : 3;
+    pad_number(draft, count, width);
+    count = width;
     Settings next = saved;
     char *dst = editing == 1 ? next.kp : next.post;
     bool changed = false;
@@ -92,11 +100,7 @@ static void enter(void)
     if (!digits(saved.kp, 2, 2)) memcpy(saved.kp, "00", 3);
     // Keep the original record size and pad shorter legacy posts without writing flash.
     if (!digits(saved.post, 1, 3)) memcpy(saved.post, "000", 4);
-    for (unsigned n = length(saved.post); n < 3; ++n) {
-        for (unsigned i = n; i > 0; --i) saved.post[i] = saved.post[i-1];
-        saved.post[0] = '0';
-        saved.post[n+1] = 0;
-    }
+    pad_number(saved.post, length(saved.post), 3);
     emergency = false;
     editing = 0;
     pending = KEY_INVALID;

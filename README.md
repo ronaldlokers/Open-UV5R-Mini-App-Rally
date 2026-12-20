@@ -1,4 +1,4 @@
-# Rally Home v1.2
+# Rally Home v1.2.1
 
 Standalone Home App for Open-UV5R-Mini 1.0.26. **Experimental. Test on a spare radio before use.** The Dutch emergency text is provisional, has no official validation and must be checked with the event safety lead. Edit the single `codes` table in rally.c and repeat the layout tests before deployment.
 
@@ -9,6 +9,8 @@ Standalone Home App for Open-UV5R-Mini 1.0.26. **Experimental. Test on a spare r
 ## Display
 
 Both pages show the active channel in yellow while idle, green during reception (open squelch) and red during transmission. The emergency text stays visible. The top-right battery icon shows up to four bars using BATTERY_Raw and BATTERY_Percent. Each bar represents a quarter of capacity, rounded up. A question mark indicates a missing reading. A padlock appears immediately to the left when the firmware keypad lock is on.
+
+Hold 2, type 7, 42 or 475, then press MENU to save POST. No leading zeros are required.
 
 Saved KP and POST numbers appear without leading zeros. KP 04 displays as 4, POST 007 as 7 and 000 as 0. The editor shows the digits as typed. The stored format is unchanged.
 
@@ -30,7 +32,7 @@ Saved KP and POST numbers appear without leading zeros. KP 04 displays as 4, POS
 | = | Firmware monitor while held |
 | MENU | Tap to switch pages. Hold 500 ms for the firmware menu when installed as Home. During editing, confirm instead. |
 | Hold * | Lock or unlock the keypad. |
-| Hold 1 or 2 | Edit KP or POST inline. Enter one or two digits for KP (4 saves as 04), exactly three for POST. MENU saves. Underscores show remaining slots. Cancel and restart to correct. |
+| Hold 1 or 2 | Edit KP or POST inline. Enter one or two digits for KP (4 saves as 04), one to three for POST. MENU saves. Underscores show remaining slots. Cancel and restart to correct. |
 | PTT | Firmware voice transmission. The current page stays visible. |
 
 Stock main-screen holds 1 and 2 change step and side. The app receives base keys only. Use the firmware STEP menu and dedicated A/B instead. Short digits outside editing do nothing. Direct numeric tuning and stock shortcut mappings are unavailable here. During editing finish or cancel before changing channels.
@@ -39,7 +41,9 @@ SYS_Feature revision 1 tables INPUT, MENU and STORE supply unclaimed contact lev
 
 ## Install, update and recover
 
-Download [rally.c from the v1.2 release](https://github.com/ronaldlokers/Open-UV5R-Mini-App-Rally/releases/download/v1.2/rally.c). For an update, use the same installation steps with the new source. Keep the existing app installed to avoid erasing its settings. Verify KP and POST after restarting.
+The installer displays **1.3** for release **v1.2.1**. It reads only two version components, so the patch uses the next installer version after 1.2.
+
+Download [rally.c from the v1.2.1 release](https://github.com/ronaldlokers/Open-UV5R-Mini-App-Rally/releases/download/v1.2.1/rally.c). For an update, use the same installation steps with the new source. Keep the existing app installed to avoid erasing its settings. Verify KP and POST after restarting.
 
 1. On a spare radio already running compatible Open-UV5R-Mini 1.0.26, back up settings and channels first. Review [upstream instructions](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/MAKE-APPS.md).
 2. In Chrome or Edge open [Make an app](https://megathelegend.github.io/Open-UV5R-Mini/remote.html#make). Open rally.c alone and Build. Connect the spare with the supported cable, review the installer warning, choose Build and install and follow the MENU restart prompt. The installer builds for the connected radio and allocates its app slot. rally.bin is the compiled module for inspection, never a firmware image or a raw flash input.
@@ -66,7 +70,7 @@ sh check.sh "$fw"
 sha256sum rally.bin
 ```
 
-The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `9dca53e3c6c16edce7ac9ddef5b428a69e4d7a160a83bbfcafdefc083413f01b`. Run `node build.mjs "$fw"` for only the module.
+The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `5a68e19ea965cb96b4aac138559db24f4f2c9732c2aa4e1d7bfa5048a9f05f85`. Run `node build.mjs "$fw"` for only the module.
 
 ## Verification
 
