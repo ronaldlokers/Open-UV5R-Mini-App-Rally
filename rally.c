@@ -1,7 +1,8 @@
 #include "app/userapp.h"
+#include "store/name.h"
 
 #define APP_HOME 1
-#define APP_VERSION "1.4"
+#define APP_VERSION "1.5"
 #define RECORD 0x4C515201u
 enum { BLACK=0, WHITE=0xffff, YELLOW=0xffe0, LIGHT=0xc618,
        GREEN=0x07e0, RED=0xf800, ORANGE=0xfc00 };
@@ -201,8 +202,31 @@ static void draw_bar(void)
     bar = false;
 }
 
+static bool update_name(char *dest, const char *name, unsigned limit)
+{
+    bool changed = false;
+    for (unsigned j = 0; j <= limit; ++j) {
+        char c = j < limit ? name[j] : 0;
+        if (dest[j] != c) changed = true;
+        dest[j] = c;
+        if (!c) break;
+    }
+    return changed;
+}
+
 static void draw_status(bool full)
 {
+    static char device[NAME_LEN+1], last_side;
+    char side[2] = {APP_Side(), 0};
+    if (!emergency && (update_name(device, gRadioName, NAME_LEN) || full)) {
+        if (!full) ST7735S_FillRect(1, 1, NAME_LEN*6, 8, BLACK);
+        UI_PrintString(device, 1, 1, WHITE, BLACK, 1);
+    }
+    if (full || side[0] != last_side) {
+        ST7735S_FillRect(84, 0, 10, 10, WHITE);
+        UI_PrintString(side, 86, 1, BLACK, WHITE, 1);
+        last_side = side[0];
+    }
     static int last_bars;
     static bool last_locked;
     int bars = BATTERY_Raw() ? (BATTERY_Percent() + 24) / 25 : -1;
@@ -228,6 +252,29 @@ static void draw_status(bool full)
     }
 }
 
+// APPS_FormatMhz rounds to kHz. Keep the firmware's full 10 Hz resolution.
+static void format_frequency(char *text, uint32_t freq)
+{
+    char *p = APPS_PutInt(text, freq / 100000u);
+    *p++ = '.';
+    for (unsigned place = 10000; place; place /= 10)
+        *p++ = '0' + freq / place % 10;
+    memcpy(p, " MHZ", 5);
+}
+
+static void draw_frequency(bool full, RadioState_t state)
+{
+    static uint32_t previous;
+    const Vfo_t *vfo = APP_Vfo();
+    uint32_t freq = state == RADIO_TX && vfo->tx_freq ? vfo->tx_freq : vfo->freq;
+    if (!full && freq == previous) return;
+    previous = freq;
+    char text[16];
+    format_frequency(text, freq);
+    if (!full) ST7735S_FillRect(0, 55, 128, 8, BLACK);
+    UI_PrintString(text, 64-3*length(text), 55, LIGHT, BLACK, 1);
+}
+
 static AppsResult_t tick(bool full)
 {
     if (poll_press() == APPS_EXIT) return APPS_EXIT;
@@ -242,13 +289,7 @@ static AppsResult_t tick(bool full)
     redraw = false;
     const char *name = APP_ChannelMode() ? APP_ChannelName() : "VFO";
     if (!name || !*name) name = "--";
-    bool changed = false;
-    for (unsigned j = 0; j <= 10; ++j) {
-        char c = j < 10 ? name[j] : 0;
-        if (shown[j] != c) changed = true;
-        shown[j] = c;
-        if (!c) break;
-    }
+    bool changed = update_name(shown, name, 10);
     if (full) {
         ST7735S_FillRect(0, 0, 128, emergency ? 10 : 80, BLACK);
         if (emergency) {
@@ -266,10 +307,11 @@ static AppsResult_t tick(bool full)
     if (full || changed || shown_color != color) {
         unsigned scale = emergency ? 1 : 2;
         unsigned y = emergency ? 1 : 32;
-        if (!full && changed) ST7735S_FillRect(emergency ? 34 : 0, y, emergency ? 60 : 128, 8*scale, BLACK);
-        UI_PrintString(shown, 64-3*scale*length(shown), y, color, BLACK, scale);
+        if (!full && changed) ST7735S_FillRect(emergency ? 1 : 0, y, emergency ? 60 : 128, 8*scale, BLACK);
+        UI_PrintString(shown, emergency ? 1 : 64-3*scale*length(shown), y, color, BLACK, scale);
         shown_color = color;
     }
+    if (!emergency) draw_frequency(full, state);
     draw_status(full);
     if (full || bar) draw_bar();
     return APPS_STAY;

@@ -1,4 +1,4 @@
-# Rally Home v1.4
+# Rally Home v1.5 (development)
 
 Standalone Home App for Open-UV5R-Mini 1.0.26. **Experimental. Test on a spare radio before use.** The Dutch emergency text is provisional, has no official validation and must be checked with the event safety lead. Edit the single `codes` table in rally.c and repeat the layout tests before deployment.
 
@@ -18,7 +18,7 @@ Saved KP and POST numbers appear without leading zeros. KP 04 displays as 4, POS
 
 ## Firmware limits
 
-- Both pages show one centered name for the active side. The display follows the firmware selection, including when a switch is refused.
+- Both pages show a boxed A or B from APP_Side(). Radio shows the device name at top left (MENU → SYSTEM → RADIO NAME, up to 12 characters). The active channel is centered above its frequency in MHz at 10 Hz resolution. APP_Vfo() supplies the receive frequency and, during transmission, the transmit frequency if different. Emergency codes places the active channel at top left instead. The display follows the firmware selection, including when a switch is refused.
 - Like [Simple Home](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps/blob/86e2c0260cab7d8a792dc350905717cb95f79715/simplehome/simplehome.c), USER_APP_FULL uses ptt_stays and a receiver callback. Either PTT transmits on the selected side under this firmware path. No PTT contact is claimed. Firmware handles audio and squelch. This path **pauses dual watch** while the app runs. Allowing firmware call takeover would freeze app updates and could cover the display. Use NORMAL when both sides must be monitored or separate PTT selection is needed.
 - Hold * for firmware lock/unlock. The firmware limits automatic locking to its main screen. Use NORMAL if automatic locking is required.
 - These limits follow [app.c](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/e57a9af1d36da32ea0b14f1b9fabf83d154a6d3b/src/app/app.c) and the [Home App contract](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/HOME-APPS.md). Full parity requires upstream support for both side snapshots and uninterrupted app updates during dual watch.
@@ -45,7 +45,7 @@ SYS_Feature revision 1 tables INPUT, MENU and STORE supply unclaimed contact lev
 
 ## Install, update and recover
 
-Download [rally.c from the v1.4 release](https://github.com/ronaldlokers/Open-UV5R-Mini-App-Rally/releases/download/v1.4/rally.c). For an update, use the same installation steps with the new source. Keep the existing app installed to avoid erasing its settings. Verify KP and POST after restarting.
+For the development build use [rally.c](rally.c). For the previous release download [rally.c from v1.4](https://github.com/ronaldlokers/Open-UV5R-Mini-App-Rally/releases/download/v1.4/rally.c). For an update, use the same installation steps with the new source. Keep the existing app installed to avoid erasing its settings. Verify KP and POST after restarting.
 
 1. On a spare radio already running compatible Open-UV5R-Mini 1.0.26, back up settings and channels first. Review [upstream instructions](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/MAKE-APPS.md).
 2. In Chrome or Edge open [Make an app](https://megathelegend.github.io/Open-UV5R-Mini/remote.html#make). Open rally.c alone and Build. Connect the spare with the supported cable, review the installer warning, choose Build and install and follow the MENU restart prompt. The installer builds for the connected radio and allocates its app slot. rally.bin is the compiled module for inspection, never a firmware image or a raw flash input.
@@ -72,10 +72,10 @@ sh check.sh "$fw"
 sha256sum rally.bin
 ```
 
-The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `d2892fd634d6d0f39dd517d230f8d54f0fdf69d1e4601174d47f66162e2abdf8`. Run `node build.mjs "$fw"` for only the module.
+The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `aab098292e90167e847e842562a21319528ceea30c8ee8573a7ddcc94661e299`. Run `node build.mjs "$fw"` for only the module.
 
 ## Verification
 
 Host tests use firmware headers and glyphs with test doubles for radio, keypad, display and storage. They check startup, short and long MENU presses, lock changes, battery levels and missing readings, leading zeros, switching in both directions on both pages, step dispatch, long and empty names, drawing bounds, idle redraws, RX and TX state changes, pixel restoration, unchanged emergency content, editing, cancellation, save failure, record reload, matching KP and POST numbers, delayed writes, cancellation during a retry and menu return.
 
-**Pending on spare hardware** — install, restart and verify launch, verify the active name for both A and B, exercise UP/DOWN and A/B on both pages, check battery and padlock indicators, monitor, short and long MENU presses and boot bypass. Check both PTTs, refused TX, return to receive, real audio and squelch on both pages under authorized test conditions. Inspect flicker, timing, legibility, RX and TX colours and code visibility. Confirm edits survive power cycling and cancellation leaves flash unchanged. Verify NORMAL restores dual watch. No hardware testing has been performed.
+**Pending on spare hardware** — install, restart and verify launch, verify the active name for both A and B, exercise UP/DOWN and A/B on both pages, check the radio name, A/B badge, receive and transmit frequencies, battery and padlock indicators, monitor, short and long MENU presses and boot bypass. Check both PTTs, refused TX, return to receive, real audio and squelch on both pages under authorized test conditions. Inspect flicker, timing, legibility, RX and TX colours and code visibility. Confirm edits survive power cycling and cancellation leaves flash unchanged. Verify NORMAL restores dual watch. No hardware testing has been performed.

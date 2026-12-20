@@ -4,6 +4,7 @@
 #include "ui/font.h"
 #include "rally.c"
 
+char gRadioName[16]="POSTWAGEN 01";
 uint32_t gAppsUptimeMs;
 static uint32_t keys;
 static int active, writes, steps, draws;
@@ -14,6 +15,9 @@ static Settings flash;
 static const char *channels[] = {"KNAF 1", "RAC TWENTE"};
 static uint16_t screen[128][128];
 
+static Vfo_t vfo={.freq=14551250};
+const Vfo_t *APP_Vfo(void) { return &vfo; }
+char *APPS_PutInt(char *b,int n) { return b+sprintf(b,"%d",n); }
 char APP_Side(void) { return active ? 'B' : 'A'; }
 const char *APP_ChannelName(void) { return channels[active]; }
 bool APP_ChannelMode(void) { return true; }
@@ -152,18 +156,34 @@ int main(void) {
     assert(writes==2);
     enter(); tick(true);
     assert(!strcmp(saved.kp,"04") && !strcmp(saved.post,"475"));
+    assert(screen[1][1]==WHITE && screen[0][84]==WHITE);
+    uint16_t badge[10][10];
+    for(int y=0;y<10;y++) memcpy(badge[y],screen[y]+84,sizeof badge[y]);
     key(KEY_UP); assert(steps==1);
     key(KEY_AB); tick(false);
     assert(active && !strcmp(shown,channels[1]));
+    int different=0;
+    for(int y=0;y<10;y++) different |= memcmp(badge[y],screen[y]+84,sizeof badge[y]);
+    assert(different);
     activity_test(false);
     key(KEY_AB); tick(false);
     assert(!active && !strcmp(shown,channels[0]) && shown_color==YELLOW);
     preview("radio.ppm"); activity_test(false);
+    char text[16];
+    format_frequency(text,14551250); assert(!strcmp(text,"145.51250 MHZ"));
+    format_frequency(text,130000001); assert(!strcmp(text,"1300.00001 MHZ"));
+    uint16_t rx[8][128];
+    memcpy(rx,screen+55,sizeof rx);
+    vfo.tx_freq=14501250; state=RADIO_TX; tick(false);
+    assert(memcmp(rx,screen+55,sizeof rx));
+    state=RADIO_RX; tick(false); assert(!memcmp(rx,screen+55,sizeof rx));
     keys=INPUT_BIT(KEY_MENU);
     key(KEY_MENU); tick(false); assert(!emergency);
     keys=0; tick(false); assert(emergency);
     locked=true; battery=100; tick(false);
     assert(screen[4][99]==WHITE && screen[3][121]==WHITE);
+    assert(screen[1][1]==YELLOW && screen[1][70]==BLACK);
+    for(int y=0;y<10;y++) assert(!memcmp(badge[y],screen[y]+84,sizeof badge[y]));
     preview("codes.ppm"); activity_test(true);
     channels[0]="ABCDEFGHIJKL"; tick(false);
     assert(screen[4][99]==WHITE && screen[3][121]==WHITE);
