@@ -3,7 +3,7 @@
 #include "store/calib.h"
 
 #define APP_HOME 1
-#define APP_VERSION "1.6"
+#define APP_VERSION "1.7"
 #define RECORD 0x4C515201u
 enum { BLACK=0, WHITE=0xffff, YELLOW=0xffe0, LIGHT=0xc618,
        GREEN=0x07e0, RED=0xf800, ORANGE=0xfc00 };
@@ -31,7 +31,7 @@ static char shown[13], draft[4];
 static unsigned editing, count;
 static KEY_Code_t pending;
 static uint32_t started;
-static uint16_t shown_color;
+static uint16_t shown_color, status_bg;
 
 static unsigned length(const char *s)
 {
@@ -223,10 +223,11 @@ static bool update_name(char *dest, const char *name, unsigned limit)
 // Open UV-5R Mini assets/icons, one 9-bit row per word. Apps cannot call UI_DrawIcon.
 static void draw_icon(unsigned x, unsigned y, const uint16_t *icon, uint16_t color)
 {
+    uint16_t bg = y < UI_BAR_H ? status_bg : BLACK;
     ST7735S_SetWindow(x, y, 9, 9);
     for (unsigned row = 0; row < 9; ++row)
         for (unsigned bit = 0x100; bit; bit >>= 1)
-            ST7735S_PushPixel(icon[row] & bit ? color : BLACK);
+            ST7735S_PushPixel(icon[row] & bit ? color : bg);
     ST7735S_End();
 }
 
@@ -235,13 +236,13 @@ static void draw_status(bool full)
     static char device[NAME_LEN+1], last_side;
     char side = APP_Side();
     if (!emergency && (update_name(device, gRadioName, NAME_LEN) || full)) {
-        if (!full) ST7735S_FillRect(1, 1, NAME_LEN*6, 8, BLACK);
-        UI_PrintString(device, 1, 1, WHITE, BLACK, 1);
+        if (!full) ST7735S_FillRect(1, 2, NAME_LEN*6, 8, status_bg);
+        UI_PrintString(device, 1, 2, WHITE, status_bg, 1);
     }
     if (full || side != last_side) {
         static const uint16_t side_a[] = {0x0fe, 0x1c7, 0x1bb, 0x1bb, 0x1bb, 0x183, 0x1bb, 0x1bb, 0x0fe};
         static const uint16_t side_b[] = {0x0fe, 0x187, 0x1bb, 0x1bb, 0x187, 0x1bb, 0x1bb, 0x187, 0x0fe};
-        draw_icon(2, emergency ? 0 : 16, side == 'B' ? side_b : side_a,
+        draw_icon(2, emergency ? 1 : 16, side == 'B' ? side_b : side_a,
                   theme ? theme->get(THEME_ACCENT) : COLOR_ACCENT);
         last_side = side;
     }
@@ -254,22 +255,21 @@ static void draw_status(bool full)
         bool low = bars == 0 || bars == 1;
         uint16_t fill = theme ? theme->get(low ? THEME_TX : THEME_RX) : (low ? COLOR_TX : COLOR_RX);
         uint16_t frame = low ? fill : (theme ? theme->get(THEME_DIM) : COLOR_DIM);
-        uint16_t bg = theme ? theme->get(THEME_BAR) : COLOR_BAR;
         ST7735S_FillRect(110, 1, 15, 9, frame);
-        ST7735S_FillRect(111, 2, 13, 7, bg);
+        ST7735S_FillRect(111, 2, 13, 7, status_bg);
         ST7735S_FillRect(125, 3, 2, 5, frame);
-        if (bars < 0) UI_PrintString("?", 115, 2, WHITE, bg, 1);
+        if (bars < 0) UI_PrintString("?", 115, 2, WHITE, status_bg, 1);
         for (int i = 0; i < bars; ++i)
             ST7735S_FillRect(112+3*i, 3, 2, 5, fill);
         last_bars = bars;
     }
     if (full || locked != last_locked) {
-        ST7735S_FillRect(99, 1, 7, 8, BLACK);
+        ST7735S_FillRect(99, 1, 7, 8, status_bg);
         if (locked) {
             ST7735S_FillRect(100, 1, 5, 3, WHITE);
-            ST7735S_FillRect(101, 2, 3, 2, BLACK);
+            ST7735S_FillRect(101, 2, 3, 2, status_bg);
             ST7735S_FillRect(99, 4, 7, 5, WHITE);
-            ST7735S_FillRect(102, 5, 1, 2, BLACK);
+            ST7735S_FillRect(102, 5, 1, 2, status_bg);
         }
         last_locked = locked;
     }
@@ -365,7 +365,7 @@ static void draw_activity(RadioState_t state, uint16_t color)
     static const uint16_t tx[] = {0x082, 0x139, 0x129, 0x111, 0x092, 0x010, 0x010, 0x010, 0x038};
     unsigned x = emergency ? 84 : 95, y = emergency ? 1 : 17;
     if (state == RADIO_RX) {
-        ST7735S_FillRect(x, y, 9, 9, BLACK);
+        ST7735S_FillRect(x, y, 9, 9, emergency ? status_bg : BLACK);
         return;
     }
     const uint16_t *icon = state == RADIO_TX ? tx : rx;
@@ -374,7 +374,7 @@ static void draw_activity(RadioState_t state, uint16_t color)
 
 static void draw_name(uint16_t color)
 {
-    if (emergency) UI_PrintString(shown, 14, 1, color, BLACK, 1);
+    if (emergency) UI_PrintString(shown, 14, 2, color, status_bg, 1);
     else if (length(shown) <= 9) UI_PrintString(shown, 10, 38, color, BLACK, 2);
     else {
         unsigned mid = (length(shown)+1)/2, cut = mid, best = mid;
@@ -414,7 +414,9 @@ static AppsResult_t tick(bool full)
     if (!name || !*name) name = "--";
     bool changed = update_name(shown, name, emergency ? 10 : 12);
     if (full) {
-        ST7735S_FillRect(0, 0, 128, emergency ? CODES_BAR_Y : RADIO_BAR_Y, BLACK);
+        status_bg = theme ? theme->get(THEME_BAR) : COLOR_BAR;
+        ST7735S_FillRect(0, 0, 128, UI_BAR_H, status_bg);
+        ST7735S_FillRect(0, UI_BAR_H, 128, (emergency ? CODES_BAR_Y : RADIO_BAR_Y)-UI_BAR_H, BLACK);
         if (emergency) {
             ST7735S_FillRect(0, 12, 128, 1, THEME_DEFAULT_DIM);
             for (unsigned j = 0; j < sizeof codes / sizeof codes[0]; ++j) {
@@ -429,8 +431,10 @@ static AppsResult_t tick(bool full)
     uint16_t color = state == RADIO_TX ? RED : state == RADIO_RX_OPEN ? GREEN : idle;
     if (full || shown_color != color) draw_activity(state, color);
     if (full || changed || shown_color != color) {
-        if (!full && changed)
-            ST7735S_FillRect(emergency ? 14 : 1, emergency ? 1 : 38, emergency ? 60 : 127, emergency ? 8 : 16, BLACK);
+        if (!full && changed) {
+            if (emergency) ST7735S_FillRect(14, 2, 60, 8, status_bg);
+            else ST7735S_FillRect(1, 38, 127, 16, BLACK);
+        }
         draw_name(color);
         shown_color = color;
     }

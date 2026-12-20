@@ -46,14 +46,14 @@ static const char *put(int id,const char *v) {
 }
 static bool locked;
 static int battery=87;
-static uint16_t theme_rx=COLOR_RX;
+static uint16_t theme_rx=COLOR_RX, theme_bar=COLOR_BAR;
 static uint16_t theme_color(unsigned role) {
     switch (role) {
         case THEME_ACCENT: return THEME_DEFAULT_ACCENT;
         case THEME_RX: return theme_rx;
         case THEME_TX: return THEME_DEFAULT_TX;
         case THEME_DIM: return THEME_DEFAULT_DIM;
-        case THEME_BAR: return THEME_DEFAULT_BAR;
+        case THEME_BAR: return theme_bar;
         default: assert(0);
     }
 }
@@ -138,11 +138,18 @@ static void hold(KEY_Code_t k) {
     tick(false);
     keys=0;
 }
+static void check_status(void) {
+    for(unsigned y=0;y<UI_BAR_H;y++) for(int x=0;x<128;x++)
+        assert(screen[y][x]!=BLACK);
+    for(int x=0;x<128;x++)
+        assert(screen[0][x]==theme_bar && screen[UI_BAR_H][x]==BLACK);
+}
 static void check_badge(void) {
+    check_status();
     const Icon_t *side=active ? &ICON_SIDE_B : &ICON_SIDE_A;
     for(int y=0;y<side->h;y++) for(int x=0;x<side->w;x++) {
         bool on=side->bits[y*2+x/8] & (0x80 >> (x%8));
-        assert(screen[(emergency ? 0 : 16)+y][2+x]==(on ? COLOR_ACCENT : BLACK));
+        assert(screen[(emergency ? 1 : 16)+y][2+x]==(on ? COLOR_ACCENT : (emergency ? theme_bar : BLACK)));
     }
 }
 static void check_footer(const char *left, const char *right) {
@@ -167,7 +174,7 @@ static void activity_test(bool page) {
         assert(shown_color==expected && emergency==page);
         const Icon_t *icon=state==RADIO_TX ? &ICON_STATE_TX : &ICON_STATE_RX;
         int left=page ? 84 : 95, top=page ? 1 : 17;
-        int first=page ? 1 : 38, end=page ? 9 : 54;
+        int first=page ? 2 : 38, end=page ? 10 : 54;
         int start_x=page ? 14 : 10, end_x=page ? 74 : 128;
         int pixels=0;
         for(int y=0;y<128;y++) for(int x=0;x<128;x++) {
@@ -175,7 +182,7 @@ static void activity_test(bool page) {
             int row=y-top, col=x-left;
             if(row>=0 && row<icon->h && col>=0 && col<icon->w) {
                 bool on=icon->bits[row*2+col/8] & (0x80 >> (col%8));
-                assert(screen[y][x]==(on ? expected : BLACK));
+                assert(screen[y][x]==(on ? expected : (page ? theme_bar : BLACK)));
             } else if(y>=first && y<end && x>=start_x && x<end_x &&
                       before[y][x]==(memory ? ORANGE : WHITE)) {
                 assert(screen[y][x]==expected);
@@ -237,7 +244,7 @@ int main(void) {
     assert(writes==2);
     enter(); tick(true);
     assert(!strcmp(saved.kp,"04") && !strcmp(saved.post,"475"));
-    assert(screen[1][1]==WHITE);
+    assert(screen[2][1]==WHITE);
     check_badge();
     key(KEY_UP); assert(steps==1);
     key(KEY_AB); tick(false);
@@ -281,9 +288,9 @@ int main(void) {
     keys=0; tick(false); assert(emergency);
     locked=true; battery=100; tick(false);
     assert(screen[4][99]==WHITE && screen[3][121]==COLOR_RX);
-    assert(screen[1][14]==ORANGE && screen[1][74]==BLACK);
+    assert(screen[2][14]==ORANGE && screen[2][74]==COLOR_BAR);
     check_badge();
-    for(int y=10;y<15;y++) for(int x=0;x<128;x++)
+    for(int y=UI_BAR_H;y<15;y++) for(int x=0;x<128;x++)
         assert(screen[y][x]==(y==12 ? THEME_DEFAULT_DIM : BLACK));
     assert(codes[1].color==YELLOW && codes[2].color==ORANGE);
     assert(screen[113][0]==BLACK && screen[114][0]==ORANGE && screen[127][127]==ORANGE);
@@ -294,13 +301,17 @@ int main(void) {
     check_badge();
     channels[0]="KNAF 1";
     locked=false; battery=-1; tick(false);
-    assert(screen[4][99]==BLACK && screen[3][112]==COLOR_BAR);
+    assert(screen[4][99]==COLOR_BAR && screen[3][112]==COLOR_BAR);
     for (battery=0;battery<=100;battery++) {
         tick(false);
         assert(screen[1][110]==(battery<=25 ? COLOR_TX : COLOR_DIM));
         uint16_t fill=battery<=25 ? COLOR_TX : COLOR_RX;
         for(int i=0;i<4;i++) assert(screen[3][112+3*i]==(battery>25*i ? fill : COLOR_BAR));
     }
+    theme_bar=0x2910; tick(true);
+    check_badge();
+    assert(screen[2][74]==theme_bar && screen[4][99]==theme_bar);
+    theme_bar=COLOR_BAR; tick(true);
     theme_rx=0x07ff; battery=67; tick(false);
     assert(screen[3][112]==theme_rx);
     theme_rx=COLOR_RX; battery=87; tick(false);
@@ -362,6 +373,7 @@ int main(void) {
     state=RADIO_RX; tick(false); assert(!editing && !strcmp(flash.post,"008"));
     missing=true; enter(); key(KEY_MENU); tick(false); assert(emergency);
     assert(screen[3][112]==COLOR_RX);
+    check_status();
     check_footer("KP 0","POST 0");
     assert(key(KEY_EXIT)==APPS_EXIT);
     puts("Host checks passed");
