@@ -26,7 +26,7 @@ static int ab;
 static bool emergency, redraw, bar;
 static enum { READY, WAIT_IDLE, RETRY, FAILED } save_state;
 static uint32_t refused_at;
-static char shown[11], draft[4];
+static char shown[13], draft[4];
 static unsigned editing, count;
 static KEY_Code_t pending;
 static uint32_t started;
@@ -224,8 +224,9 @@ static void draw_status(bool full)
         UI_PrintString(device, 1, 1, WHITE, BLACK, 1);
     }
     if (full || side[0] != last_side) {
-        ST7735S_FillRect(84, 0, 10, 10, WHITE);
-        UI_PrintString(side, 86, 1, BLACK, WHITE, 1);
+        unsigned x = emergency ? 84 : 2, y = emergency ? 0 : 16;
+        ST7735S_FillRect(x, y, 10, 10, WHITE);
+        UI_PrintString(side, x+2, y+1, BLACK, WHITE, 1);
         last_side = side[0];
     }
     static int last_bars;
@@ -260,46 +261,102 @@ static void format_frequency(char *text, uint32_t freq)
     *p++ = '.';
     for (unsigned place = 10000; place; place /= 10)
         *p++ = '0' + freq / place % 10;
-    memcpy(p, " MHZ", 5);
+    if (p[-1] == '0') {
+        --p;
+        if (p[-1] == '0') --p;
+    }
+    *p = 0;
 }
 
-static const char *mode_text(const Vfo_t *vfo)
+static unsigned tag(unsigned x, const char *text, uint16_t fill)
 {
-    if (vfo->wfm) return "WFM ";
-    switch (vfo->mod) {
-    case MOD_FM: return vfo->narrow ? "NFM " : "FM  ";
-    case MOD_AM: return "AM  ";
-    case MOD_USB: return "USB ";
-    case MOD_AUTO: return "AUTO";
-    default: return "--  ";
+    unsigned width = 6*length(text)+3;
+    ST7735S_FillRect(x+1, 64, width-2, 9, fill);
+    ST7735S_FillRect(x, 65, width, 7, fill);
+    UI_PrintString(text, x+2, 65, BLACK, fill, 1);
+    ST7735S_FillRect(x+width-1, 72, 1, 1, BLACK);
+    return x+width+3;
+}
+
+static void draw_tags(bool full, const Vfo_t *v)
+{
+    static unsigned previous;
+    unsigned settings = v->squelch | (v->mod << 4) | (v->narrow << 8) |
+                        (v->power << 9) | (v->rx_only << 10) | (v->wfm << 11);
+    if (!full && previous == settings) return;
+    previous = settings;
+    static const char *const modes[] = {"AUTO","FM","AM","USB"};
+    const char *mode = v->wfm ? "WFM" : (unsigned)v->mod < 4 ? modes[v->mod] : "--";
+    ST7735S_FillRect(0, 64, 128, 9, BLACK);
+    unsigned x = tag(2, mode, THEME_DEFAULT_INFO);
+    if (v->wfm) return;
+    x = tag(x, v->narrow ? "N" : "W", THEME_DEFAULT_INFO);
+    bool high = !v->rx_only && v->power == POWER_HIGH;
+    tag(x, v->rx_only ? "OFF" : high ? "H" : "L", high ? THEME_DEFAULT_WARN : THEME_DEFAULT_INFO);
+    char sql[] = "SQ0";
+    sql[2] += v->squelch;
+    tag(107, sql, WHITE);
+}
+
+static void draw_meter(bool full, RadioState_t state)
+{
+    static int last;
+    static RadioState_t previous;
+    // Match the stock meter's -125 dBm baseline and 9 dB steps.
+    int bars = state == RADIO_TX ? UI_METER_BARS : 0;
+    if (state != RADIO_TX && RADIO_Carrier()) {
+        int dbm = (int)RADIO_Rssi()/2 - 160;
+        bars = (dbm + 125)/9;
     }
+    if (bars < 0) bars = 0;
+    if (bars > UI_METER_BARS) bars = UI_METER_BARS;
+    if (!full && bars == last && state == previous) return;
+    last = bars;
+    previous = state;
+    for (int i = 0; i < UI_METER_BARS; ++i)
+        ST7735S_FillRect(105+3*i, 23-i, 2, 3+i,
+                         i >= bars ? THEME_DEFAULT_FAINT : state == RADIO_TX ? RED : GREEN);
 }
 
 static void draw_channel_info(bool full, RadioState_t state)
 {
     static uint32_t previous;
+    static int last_channel;
     const Vfo_t *vfo = APP_Vfo();
-    static const char *last_power, *last_mode;
-    static uint8_t last_sql;
-    const char *power = vfo->rx_only ? "OFF " : vfo->power == POWER_LOW ? "LOW " : "HIGH";
-    const char *mode = mode_text(vfo);
-    if (full || power != last_power || mode != last_mode || vfo->squelch != last_sql) {
-        char sql[] = "SQL 0";
-        sql[4] += vfo->squelch;
-        UI_PrintString(power, 10, 65, LIGHT, BLACK, 1);
-        UI_PrintString(mode, 49, 65, LIGHT, BLACK, 1);
-        UI_PrintString(sql, 88, 65, LIGHT, BLACK, 1);
-        last_power = power;
-        last_mode = mode;
-        last_sql = vfo->squelch;
-    }
+    draw_tags(full, vfo);
+    draw_meter(full, state);
+    int channel = APP_Channel();
     uint32_t freq = state == RADIO_TX && vfo->tx_freq ? vfo->tx_freq : vfo->freq;
-    if (!full && freq == previous) return;
+    if (!full && freq == previous && channel == last_channel) return;
     previous = freq;
-    char text[16];
-    format_frequency(text, freq);
-    if (!full) ST7735S_FillRect(0, 47, 128, 8, BLACK);
-    UI_PrintString(text, 64-3*length(text), 47, LIGHT, BLACK, 1);
+    last_channel = channel;
+    char text[16] = "VFO";
+    if (channel >= 0) UI_FormatDec(text, channel+1, 3);
+    text[3] = ' ';
+    format_frequency(text+4, freq);
+    if (!full) ST7735S_FillRect(14, 17, 84, 8, BLACK);
+    UI_PrintString(text, 14, 17, WHITE, BLACK, 1);
+}
+
+static void draw_name(uint16_t color)
+{
+    if (emergency) UI_PrintString(shown, 1, 1, color, BLACK, 1);
+    else if (length(shown) <= 9) UI_PrintString(shown, 10, 38, color, BLACK, 2);
+    else {
+        unsigned mid = (length(shown)+1)/2, cut = mid, best = mid;
+        for (unsigned i = 1; shown[i+1]; ++i) {
+            unsigned distance = i > mid ? i-mid : mid-i;
+            if (shown[i] == ' ' && distance < best) {
+                best = distance;
+                cut = i;
+            }
+        }
+        char first[13];
+        memcpy(first, shown, cut);
+        first[cut] = 0;
+        UI_PrintString(first, 10, 38, color, BLACK, 1);
+        UI_PrintString(shown+cut+(shown[cut]==' '), 10, 46, color, BLACK, 1);
+    }
 }
 
 static AppsResult_t tick(bool full)
@@ -316,7 +373,7 @@ static AppsResult_t tick(bool full)
     redraw = false;
     const char *name = APP_ChannelMode() ? APP_ChannelName() : "VFO";
     if (!name || !*name) name = "--";
-    bool changed = update_name(shown, name, 10);
+    bool changed = update_name(shown, name, emergency ? 10 : 12);
     if (full) {
         ST7735S_FillRect(0, 0, 128, emergency ? 10 : 80, BLACK);
         if (emergency) {
@@ -332,10 +389,9 @@ static AppsResult_t tick(bool full)
     RadioState_t state = RADIO_State();
     uint16_t color = state == RADIO_TX ? RED : state == RADIO_RX_OPEN ? GREEN : YELLOW;
     if (full || changed || shown_color != color) {
-        unsigned scale = emergency ? 1 : 2;
-        unsigned y = emergency ? 1 : 23;
-        if (!full && changed) ST7735S_FillRect(emergency ? 1 : 0, y, emergency ? 60 : 128, 8*scale, BLACK);
-        UI_PrintString(shown, emergency ? 1 : 64-3*scale*length(shown), y, color, BLACK, scale);
+        if (!full && changed)
+            ST7735S_FillRect(1, emergency ? 1 : 38, emergency ? 60 : 127, emergency ? 8 : 16, BLACK);
+        draw_name(color);
         shown_color = color;
     }
     if (!emergency) draw_channel_info(full, state);

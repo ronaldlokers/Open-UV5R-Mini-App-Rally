@@ -18,6 +18,13 @@ static uint16_t screen[128][128];
 static Vfo_t vfo={.freq=14551250,.mod=MOD_FM,.squelch=3};
 const Vfo_t *APP_Vfo(void) { return &vfo; }
 char *APPS_PutInt(char *b,int n) { return b+sprintf(b,"%d",n); }
+int APP_Channel(void) { return active; }
+bool RADIO_Carrier(void) { return state==RADIO_RX_OPEN; }
+uint16_t RADIO_Rssi(void) { return 142; }
+char *UI_FormatDec(char *b,uint32_t n,uint8_t digits) {
+    sprintf(b,"%0*u",digits,n);
+    return b;
+}
 char APP_Side(void) { return active ? 'B' : 'A'; }
 const char *APP_ChannelName(void) { return channels[active]; }
 bool APP_ChannelMode(void) { return true; }
@@ -118,12 +125,17 @@ static void activity_test(bool page) {
         int height=page ? 10 : 80;
         int pixels=0;
         for(int y=0;y<128;y++) for(int x=0;x<128;x++) {
+            if(!page && y>=17 && y<26 && x>=105) continue;
             if(y<height && before[y][x]==YELLOW) {
                 assert(screen[y][x]==expected);
                 ++pixels;
             } else assert(screen[y][x]==before[y][x]);
         }
         assert(pixels);
+        if(!page) {
+            assert(screen[25][105]==expected);
+            assert(screen[25][123]==(state==RADIO_TX ? RED : THEME_DEFAULT_FAINT));
+        }
         state=RADIO_RX;
         tick(false);
         assert(!memcmp(before,screen,sizeof screen));
@@ -156,23 +168,26 @@ int main(void) {
     assert(writes==2);
     enter(); tick(true);
     assert(!strcmp(saved.kp,"04") && !strcmp(saved.post,"475"));
-    assert(screen[1][1]==WHITE && screen[0][84]==WHITE);
+    assert(screen[1][1]==WHITE && screen[16][2]==WHITE);
     uint16_t badge[10][10];
-    for(int y=0;y<10;y++) memcpy(badge[y],screen[y]+84,sizeof badge[y]);
+    for(int y=0;y<10;y++) memcpy(badge[y],screen[y+16]+2,sizeof badge[y]);
     key(KEY_UP); assert(steps==1);
     key(KEY_AB); tick(false);
     assert(active && !strcmp(shown,channels[1]));
     int different=0;
-    for(int y=0;y<10;y++) different |= memcmp(badge[y],screen[y]+84,sizeof badge[y]);
+    for(int y=0;y<10;y++) different |= memcmp(badge[y],screen[y+16]+2,sizeof badge[y]);
     assert(different);
     activity_test(false);
     key(KEY_AB); tick(false);
     assert(!active && !strcmp(shown,channels[0]) && shown_color==YELLOW);
+    channels[0]="ABCDEFGHIJKL"; tick(false);
+    assert(!strcmp(shown,channels[0]) && screen[46][11]==YELLOW);
+    channels[0]="KNAF 1"; tick(false);
     preview("radio.ppm"); activity_test(false);
     uint16_t settings[8][128];
     memcpy(settings,screen+65,sizeof settings);
     vfo.narrow=true; tick(false);
-    assert(!strcmp(mode_text(&vfo),"NFM ") && memcmp(settings,screen+65,sizeof settings));
+    assert(memcmp(settings,screen+65,sizeof settings));
     vfo.narrow=false; vfo.power=POWER_LOW; tick(false);
     assert(memcmp(settings,screen+65,sizeof settings));
     vfo.power=POWER_HIGH; vfo.squelch=9; tick(false);
@@ -182,13 +197,15 @@ int main(void) {
     vfo.rx_only=false; tick(false);
     assert(!memcmp(settings,screen+65,sizeof settings));
     char text[16];
-    format_frequency(text,14551250); assert(!strcmp(text,"145.51250 MHZ"));
-    format_frequency(text,130000001); assert(!strcmp(text,"1300.00001 MHZ"));
+    format_frequency(text,14551250); assert(!strcmp(text,"145.5125"));
+    format_frequency(text,130000001); assert(!strcmp(text,"1300.00001"));
     uint16_t rx[8][128];
-    memcpy(rx,screen+47,sizeof rx);
+    memcpy(rx,screen+17,sizeof rx);
     vfo.tx_freq=14501250; state=RADIO_TX; tick(false);
-    assert(memcmp(rx,screen+47,sizeof rx));
-    state=RADIO_RX; tick(false); assert(!memcmp(rx,screen+47,sizeof rx));
+    int freq_changed=0;
+    for(int y=0;y<8;y++) freq_changed |= memcmp(rx[y]+38,screen[y+17]+38,60*sizeof(uint16_t));
+    assert(freq_changed);
+    state=RADIO_RX; tick(false); assert(!memcmp(rx,screen+17,sizeof rx));
     keys=INPUT_BIT(KEY_MENU);
     key(KEY_MENU); tick(false); assert(!emergency);
     keys=0; tick(false); assert(emergency);
