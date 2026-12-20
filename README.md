@@ -1,4 +1,4 @@
-# Rally Home v1.0
+# Rally Home v1.1
 
 Standalone Home App for Open-UV5R-Mini 1.0.26. **Experimental. Test on a spare radio before use.** The Dutch emergency text is provisional, has no official validation and must be checked with the event safety lead. Edit the single `codes` table in rally.c and repeat the layout tests before deployment.
 
@@ -57,7 +57,7 @@ sh check.sh "$fw"
 sha256sum rally.bin
 ```
 
-The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `efd9cf88d7be1abe77de99f914d9bfbfd6365533313bdaa1cae1c86e0e9fb31e`. Run `node build.mjs "$fw"` for only the module.
+The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `c75d521a43df862362a09087a3ea59bee807b4a390b42fbc42aa2c63d2bfb882`. Run `node build.mjs "$fw"` for only the module.
 
 ## Verification
 

@@ -1,7 +1,7 @@
 #include "app/userapp.h"
 
 #define APP_HOME 1
-#define APP_VERSION "1.0"
+#define APP_VERSION "1.1"
 #define RECORD 0x4C515201u
 enum { BLACK=0, WHITE=0xffff, YELLOW=0xffe0, LIGHT=0xc618,
        RED=0xf800, ORANGE=0xfc00 };
