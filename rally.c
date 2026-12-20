@@ -1,10 +1,10 @@
 #include "app/userapp.h"
 
 #define APP_HOME 1
-#define APP_VERSION "1.1"
+#define APP_VERSION "1.2"
 #define RECORD 0x4C515201u
 enum { BLACK=0, WHITE=0xffff, YELLOW=0xffe0, LIGHT=0xc618,
-       RED=0xf800, ORANGE=0xfc00 };
+       GREEN=0x07e0, RED=0xf800, ORANGE=0xfc00 };
 
 // Provisional wording only. Verify with rally officials before use.
 static const struct { const char *code, *description, *instruction; uint16_t color; } codes[] = {
@@ -104,32 +104,34 @@ static void enter(void)
 }
 
 // The app callback receives base keys only. Observe holds without claiming contacts.
-static void finish_press(bool held)
+static AppsResult_t poll_press(void)
 {
-    if (pending == KEY_ACT_EXIT) {
-        emergency = !held && !emergency;
+    if (pending == KEY_INVALID) return APPS_STAY;
+    bool held = gAppsUptimeMs - started >= KEY_LONG_MS;
+    if (menu && menu->keylock(-1)) {
+        pending = KEY_INVALID;
+        return APPS_STAY;
+    }
+    if (!held && input && (input->down() & INPUT_BIT(pending))) return APPS_STAY;
+    KEY_Code_t pressed = pending;
+    pending = KEY_INVALID;
+    if (pressed == KEY_ACT_MENU) {
+        if (held) return APPS_EXIT;
+        emergency = !emergency;
         redraw = true;
     } else if (held) {
-        editing = pending == KEY_1 ? 1 : 2;
+        editing = pressed == KEY_1 ? 1 : 2;
         count = 0;
         memcpy(draft, editing == 1 ? "__" : "___", editing + 2);
         failed = false;
         bar = true;
     }
-    pending = KEY_INVALID;
-}
-
-static void poll_press(void)
-{
-    if (pending == KEY_INVALID) return;
-    bool held = gAppsUptimeMs - started >= KEY_LONG_MS;
-    if (menu && menu->keylock(-1)) pending = KEY_INVALID;
-    else if (held || !(input->down() & INPUT_BIT(pending))) finish_press(held);
+    return APPS_STAY;
 }
 
 static AppsResult_t key(KEY_Code_t k)
 {
-    poll_press();
+    if (poll_press() == APPS_EXIT) return APPS_EXIT;
     if (k == KEY_EQUALS && menu) menu->monitor();
     else if (editing) {
         int d = KEY_Digit(k);
@@ -140,16 +142,25 @@ static AppsResult_t key(KEY_Code_t k)
             failed = false;
         }
         bar = true;
-    } else if (k == KEY_ACT_MENU) return APPS_EXIT;
-    else if (k == KEY_ACT_UP || k == KEY_ACT_DOWN) APP_Step(k == KEY_ACT_UP ? 1 : -1);
+    } else if (k == KEY_ACT_EXIT) {
+        if (!input) return APPS_EXIT;
+        redraw |= emergency;
+        emergency = false;
+    } else if (k == KEY_ACT_UP || k == KEY_ACT_DOWN) APP_Step(k == KEY_ACT_UP ? 1 : -1);
     else if (k == KEY_ACT_VM) APP_SetChannelMode(!APP_ChannelMode());
     else if (k == KEY_ACT_AB && ab >= 0) menu->put(ab, APP_Side() == 'A' ? "1" : "0");
-    else if (k == KEY_ACT_EXIT || k == KEY_1 || k == KEY_2) {
+    else if (k == KEY_ACT_MENU || k == KEY_1 || k == KEY_2) {
         pending = k;
         started = gAppsUptimeMs;
-        if (!input) finish_press(false);
+        if (!input) return poll_press();
     }
     return APPS_STAY;
+}
+
+static const char *display_number(const char *s)
+{
+    while (*s == '0' && s[1]) ++s;
+    return s;
 }
 
 static void draw_bar(void)
@@ -158,7 +169,7 @@ static void draw_bar(void)
     ST7735S_FillRect(0, y, 128, emergency ? 14 : 48, YELLOW);
     for (unsigned i = 0; i < 2; ++i) {
         const char *label = i ? "POST" : "KP";
-        const char *value = i ? saved.post : saved.kp;
+        const char *value = display_number(i ? saved.post : saved.kp);
         if (editing == i+1) value = failed ? "FOUT" : draft;
         int x = i * 64;
         if (emergency) {
@@ -172,9 +183,36 @@ static void draw_bar(void)
     bar = false;
 }
 
+static void draw_status(bool full)
+{
+    static int last_bars;
+    static bool last_locked;
+    int bars = BATTERY_Raw() ? (BATTERY_Percent() + 24) / 25 : -1;
+    bool locked = menu && menu->keylock(-1);
+    if (full || bars != last_bars) {
+        ST7735S_FillRect(110, 1, 15, 8, WHITE);
+        ST7735S_FillRect(111, 2, 13, 6, BLACK);
+        ST7735S_FillRect(125, 3, 2, 4, WHITE);
+        if (bars < 0) UI_PrintString("?", 115, 1, WHITE, BLACK, 1);
+        for (int i = 0; i < bars; ++i)
+            ST7735S_FillRect(112+3*i, 3, 2, 4, WHITE);
+        last_bars = bars;
+    }
+    if (full || locked != last_locked) {
+        ST7735S_FillRect(99, 1, 7, 8, BLACK);
+        if (locked) {
+            ST7735S_FillRect(100, 1, 5, 3, WHITE);
+            ST7735S_FillRect(101, 2, 3, 2, BLACK);
+            ST7735S_FillRect(99, 4, 7, 5, WHITE);
+            ST7735S_FillRect(102, 5, 1, 2, BLACK);
+        }
+        last_locked = locked;
+    }
+}
+
 static AppsResult_t tick(bool full)
 {
-    poll_press();
+    if (poll_press() == APPS_EXIT) return APPS_EXIT;
     full |= redraw;
     redraw = false;
     const char *name = APP_ChannelMode() ? APP_ChannelName() : "VFO";
@@ -199,14 +237,15 @@ static AppsResult_t tick(bool full)
         }
     }
     RadioState_t state = RADIO_State();
-    uint16_t color = state == RADIO_TX || state == RADIO_RX_OPEN ? RED : YELLOW;
+    uint16_t color = state == RADIO_TX ? RED : state == RADIO_RX_OPEN ? GREEN : YELLOW;
     if (full || changed || shown_color != color) {
         unsigned scale = emergency ? 1 : 2;
         unsigned y = emergency ? 1 : 32;
-        if (!full && changed) ST7735S_FillRect(0, y, 128, 8*scale, BLACK);
+        if (!full && changed) ST7735S_FillRect(emergency ? 34 : 0, y, emergency ? 60 : 128, 8*scale, BLACK);
         UI_PrintString(shown, 64-3*scale*length(shown), y, color, BLACK, scale);
         shown_color = color;
     }
+    draw_status(full);
     if (full || bar) draw_bar();
     return APPS_STAY;
 }
@@ -214,4 +253,4 @@ static AppsResult_t tick(bool full)
 static void leave(void) {}
 static bool own_rx(void) { return true; }
 USER_APP_FULL("RALLY HOME", enter, key, tick, leave, false, true,
-              "EXIT  WISSEL\nHOUD EXIT  RADIO\nHOUD 1 KP / 2 POST\nMENU OK / EXIT STOP\nFOUT  PROBEER NA 5S", own_rx);
+              "MENU  WISSEL\nHOUD MENU  RADIOMENU\nEXIT  RADIO\nHOUD 1 KP / 2 POST\nMENU OK / EXIT STOP\nFOUT  PROBEER NA 5S", own_rx);

@@ -31,7 +31,11 @@ static const char *put(int id,const char *v) {
     active = *v-'0';
     return NULL;
 }
-static int lock(int n) { assert(n==-1); return 0; }
+static bool locked;
+static int battery=87;
+uint8_t BATTERY_Raw(void) { return battery>=0; }
+uint8_t BATTERY_Percent(void) { return battery; }
+static int lock(int n) { assert(n==-1); return locked; }
 static uint32_t load(uint32_t k,void *b,uint32_t n) {
     assert(k==RECORD && n==sizeof flash);
     memcpy(b,&flash,n);
@@ -103,22 +107,27 @@ static void activity_test(bool page) {
     for (int i=0;i<2;i++) {
         state=activity[i];
         tick(false);
-        assert(shown_color==RED && emergency==page);
+        uint16_t expected=state==RADIO_TX ? RED : GREEN;
+        assert(shown_color==expected && emergency==page);
         int height=page ? 10 : 80;
-        int red=0;
+        int pixels=0;
         for(int y=0;y<128;y++) for(int x=0;x<128;x++) {
             if(y<height && before[y][x]==YELLOW) {
-                assert(screen[y][x]==RED);
-                ++red;
+                assert(screen[y][x]==expected);
+                ++pixels;
             } else assert(screen[y][x]==before[y][x]);
         }
-        assert(red);
+        assert(pixels);
         state=RADIO_RX;
         tick(false);
         assert(!memcmp(before,screen,sizeof screen));
     }
 }
 int main(void) {
+    assert(!strcmp(display_number("04"),"4"));
+    assert(!strcmp(display_number("007"),"7"));
+    assert(!strcmp(display_number("000"),"0"));
+    assert(!strcmp(display_number("105"),"105"));
     memset(&flash,'9',sizeof flash);
     enter(); tick(true);
     assert(!emergency && !strcmp(saved.kp,"00") && !strcmp(saved.post,"000"));
@@ -146,8 +155,22 @@ int main(void) {
     key(KEY_AB); tick(false);
     assert(!active && !strcmp(shown,channels[0]) && shown_color==YELLOW);
     preview("radio.ppm"); activity_test(false);
-    key(KEY_EXIT); tick(false); assert(emergency);
+    keys=INPUT_BIT(KEY_MENU);
+    key(KEY_MENU); tick(false); assert(!emergency);
+    keys=0; tick(false); assert(emergency);
+    locked=true; battery=100; tick(false);
+    assert(screen[4][99]==WHITE && screen[3][121]==WHITE);
     preview("codes.ppm"); activity_test(true);
+    channels[0]="ABCDEFGHIJKL"; tick(false);
+    assert(screen[4][99]==WHITE && screen[3][121]==WHITE);
+    channels[0]="KNAF 1";
+    locked=false; battery=-1; tick(false);
+    assert(screen[4][99]==BLACK && screen[3][112]==BLACK);
+    for (battery=0;battery<=100;battery++) {
+        tick(false);
+        for(int i=0;i<4;i++) assert(screen[3][112+3*i]==(battery>25*i ? WHITE : BLACK));
+    }
+    battery=87; tick(false);
     key(KEY_DOWN); assert(!steps);
     key(KEY_AB); tick(false); assert(active && !strcmp(shown,channels[1]));
     activity_test(true);
@@ -159,7 +182,12 @@ int main(void) {
     assert(!strcmp(saved.post,"123"));
     hold(KEY_EXIT); assert(!emergency);
     hold(KEY_EXIT); assert(!emergency);
-    assert(key(KEY_MENU)==APPS_EXIT);
-    missing=true; enter(); key(KEY_EXIT); tick(false); assert(emergency);
+    key(KEY_MENU); tick(false); assert(emergency);
+    key(KEY_MENU); tick(false); assert(!emergency);
+    keys=INPUT_BIT(KEY_MENU); assert(key(KEY_MENU)==APPS_STAY);
+    gAppsUptimeMs+=500; assert(tick(false)==APPS_EXIT && !emergency);
+    keys=0;
+    missing=true; enter(); key(KEY_MENU); tick(false); assert(emergency);
+    assert(key(KEY_EXIT)==APPS_EXIT);
     puts("Host checks passed");
 }

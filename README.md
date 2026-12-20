@@ -1,4 +1,4 @@
-# Rally Home v1.1
+# Rally Home v1.2
 
 Standalone Home App for Open-UV5R-Mini 1.0.26. **Experimental. Test on a spare radio before use.** The Dutch emergency text is provisional, has no official validation and must be checked with the event safety lead. Edit the single `codes` table in rally.c and repeat the layout tests before deployment.
 
@@ -6,31 +6,40 @@ Standalone Home App for Open-UV5R-Mini 1.0.26. **Experimental. Test on a spare r
 
 128 × 128 host renders with a sample channel on A. The test links the upstream font directly. Select the built-in SYSTEM font on the radio. UI_PrintString follows that setting. Built-in glyphs are 5 × 7 in 6 × 8 cells, doubled to 12 × 16 cells for large text. The name gets ten characters. Empty names show -- and frequency mode shows VFO.
 
+## Display
+
+Both pages show the active channel in yellow while idle, green during reception (open squelch) and red during transmission. The emergency text stays visible. The top-right battery icon shows up to four bars using BATTERY_Raw and BATTERY_Percent. Each bar represents a quarter of capacity, rounded up. A question mark indicates a missing reading. A padlock appears immediately to the left when the firmware keypad lock is on.
+
+Saved KP and POST numbers appear without leading zeros. KP 04 displays as 4, POST 007 as 7 and 000 as 0. The editor shows the digits as typed. The stored format is unchanged.
+
 ## Firmware limits
 
 - Both pages show one centered name for the active side. The display follows the firmware selection, including when a switch is refused.
-- Like [Simple Home](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps/blob/86e2c0260cab7d8a792dc350905717cb95f79715/simplehome/simplehome.c), USER_APP_FULL uses ptt_stays and a receiver callback. Either PTT transmits on the selected side under this firmware path. The name turns red during open squelch (RADIO_RX_OPEN) and transmission (RADIO_TX), then returns to yellow when idle, including while editing. No PTT contact is claimed. Firmware handles audio and squelch. This path **pauses dual watch** while the app runs. Allowing firmware call takeover would freeze app updates and could cover the display. Use NORMAL when both sides must be monitored or separate PTT selection is needed.
-- Hold * for firmware lock/unlock. The firmware limits automatic locking to its main screen. No lock icon appears here. Use NORMAL if automatic locking is required.
+- Like [Simple Home](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps/blob/86e2c0260cab7d8a792dc350905717cb95f79715/simplehome/simplehome.c), USER_APP_FULL uses ptt_stays and a receiver callback. Either PTT transmits on the selected side under this firmware path. No PTT contact is claimed. Firmware handles audio and squelch. This path **pauses dual watch** while the app runs. Allowing firmware call takeover would freeze app updates and could cover the display. Use NORMAL when both sides must be monitored or separate PTT selection is needed.
+- Hold * for firmware lock/unlock. The firmware limits automatic locking to its main screen. Use NORMAL if automatic locking is required.
 - These limits follow [app.c](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/e57a9af1d36da32ea0b14f1b9fabf83d154a6d3b/src/app/app.c) and the [Home App contract](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/HOME-APPS.md). Full parity requires upstream support for both side snapshots and uninterrupted app updates during dual watch.
 
 ## Controls
 
 | Key | Action |
 |---|---|
-| EXIT | Toggle pages on release. Hold 500 ms for Radio. During editing cancel. |
+| EXIT | Return to Radio or cancel an edit. |
 | UP / DOWN | APP_Step on either page |
 | A/B | Switch between A and B using the firmware menu setting. |
 | V/M | APP_SetChannelMode |
 | = | Firmware monitor while held |
-| MENU | Firmware menu via APPS_EXIT when installed as Home. In editor confirm. |
+| MENU | Tap to switch pages. Hold 500 ms for the firmware menu when installed as Home. During editing, confirm instead. |
+| Hold * | Lock or unlock the keypad. |
 | Hold 1 or 2 | Edit KP or POST inline. Enter one or two digits for KP (4 saves as 04), exactly three for POST. MENU saves. Underscores show remaining slots. Cancel and restart to correct. |
 | PTT | Firmware voice transmission. The current page stays visible. |
 
 Stock main-screen holds 1 and 2 change step and side. The app receives base keys only. Use the firmware STEP menu and dedicated A/B instead. Short digits outside editing do nothing. Direct numeric tuning and stock shortcut mappings are unavailable here. During editing finish or cancel before changing channels.
 
-SYS_Feature revision 1 tables INPUT, MENU and STORE supply unclaimed contact levels, settings and app storage. Without INPUT only short EXIT works for navigation and editing is unavailable. Without MENU use the radio menu for side selection and monitor is unavailable here. Missing or invalid records default to 00 and 000. Short legacy posts are padded with leading zeros. Four-digit posts display 000 until replaced. Check POST before saving either field because both are stored together. Only changed, confirmed settings are saved together. Firmware saves synchronously and limits saves to one per five seconds. FOUT keeps the draft and previous saved values. Retry MENU after five seconds with the receiver idle or EXIT to cancel. Persistent failure may mean unavailable app storage. Removing the app can erase its settings.
+SYS_Feature revision 1 tables INPUT, MENU and STORE supply unclaimed contact levels, settings and app storage. Without INPUT, MENU switches pages, EXIT opens the firmware menu from Home and editing is unavailable. Without the MENU feature the lock indicator, monitor and A/B shortcut are unavailable. Missing or invalid records default to 00 and 000. Short legacy posts are padded with leading zeros. Four-digit posts display 0 until replaced. Check POST before saving either field because both are stored together. Only changed, confirmed settings are saved together. Firmware saves synchronously and limits saves to one per five seconds. FOUT keeps the draft and previous saved values. Retry MENU after five seconds with the receiver idle or EXIT to cancel. Persistent failure may mean unavailable app storage. Removing the app can erase its settings.
 
-## Install and recover
+## Install, update and recover
+
+Download [rally.c from the v1.2 release](https://github.com/ronaldlokers/Open-UV5R-Mini-App-Rally/releases/download/v1.2/rally.c). For an update, use the same installation steps with the new source. Keep the existing app installed to avoid erasing its settings. Verify KP and POST after restarting.
 
 1. On a spare radio already running compatible Open-UV5R-Mini 1.0.26, back up settings and channels first. Review [upstream instructions](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/MAKE-APPS.md).
 2. In Chrome or Edge open [Make an app](https://megathelegend.github.io/Open-UV5R-Mini/remote.html#make). Open rally.c alone and Build. Connect the spare with the supported cable, review the installer warning, choose Build and install and follow the MENU restart prompt. The installer builds for the connected radio and allocates its app slot. rally.bin is the compiled module for inspection, never a firmware image or a raw flash input.
@@ -57,10 +66,10 @@ sh check.sh "$fw"
 sha256sum rally.bin
 ```
 
-The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `c75d521a43df862362a09087a3ea59bee807b4a390b42fbc42aa2c63d2bfb882`. Run `node build.mjs "$fw"` for only the module.
+The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `9dca53e3c6c16edce7ac9ddef5b428a69e4d7a160a83bbfcafdefc083413f01b`. Run `node build.mjs "$fw"` for only the module.
 
 ## Verification
 
-Host tests use firmware headers and glyphs with test doubles for radio, keypad, display and storage. They check startup, navigation, switching in both directions on both pages, step dispatch, long and empty names, drawing bounds, idle redraws, RX and TX state changes, pixel restoration, unchanged emergency content, editing, cancellation, save failure, record reload and menu return.
+Host tests use firmware headers and glyphs with test doubles for radio, keypad, display and storage. They check startup, short and long MENU presses, lock changes, battery levels and missing readings, leading zeros, switching in both directions on both pages, step dispatch, long and empty names, drawing bounds, idle redraws, RX and TX state changes, pixel restoration, unchanged emergency content, editing, cancellation, save failure, record reload and menu return.
 
-**Pending on spare hardware** — install, restart and verify launch, verify the active name for both A and B, exercise UP/DOWN and A/B on both pages, check lock, monitor, menu and boot bypass. Check both PTTs, refused TX, return to receive, real audio and squelch on both pages under authorized test conditions. Inspect flicker, timing, legibility, RX and TX colours and code visibility. Confirm edits survive power cycling and cancellation leaves flash unchanged. Verify NORMAL restores dual watch. No hardware testing has been performed.
+**Pending on spare hardware** — install, restart and verify launch, verify the active name for both A and B, exercise UP/DOWN and A/B on both pages, check battery and padlock indicators, monitor, short and long MENU presses and boot bypass. Check both PTTs, refused TX, return to receive, real audio and squelch on both pages under authorized test conditions. Inspect flicker, timing, legibility, RX and TX colours and code visibility. Confirm edits survive power cycling and cancellation leaves flash unchanged. Verify NORMAL restores dual watch. No hardware testing has been performed.
