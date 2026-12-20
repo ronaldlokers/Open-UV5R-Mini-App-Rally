@@ -1,0 +1,11 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+const fw = resolve(process.argv[2]);
+const { buildCode } = await import(fw + '/tests/userbuild.mjs');
+const source = readFileSync('rally.c', 'utf8');
+const out = resolve('rally.bin');
+process.chdir(fw);
+const app = await buildCode(source);
+if (!(app.data[35] & 128)) throw Error('Missing Home App flag');
+writeFileSync(out, app.data);
+console.log(app.name, app.size, app.api);
