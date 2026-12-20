@@ -224,7 +224,7 @@ static void draw_status(bool full)
         UI_PrintString(device, 1, 1, WHITE, BLACK, 1);
     }
     if (full || side[0] != last_side) {
-        unsigned x = emergency ? 84 : 2, y = emergency ? 0 : 16;
+        unsigned x = 2, y = emergency ? 0 : 16;
         ST7735S_FillRect(x, y, 10, 10, WHITE);
         UI_PrintString(side, x+2, y+1, BLACK, WHITE, 1);
         last_side = side[0];
@@ -234,12 +234,18 @@ static void draw_status(bool full)
     int bars = BATTERY_Raw() ? (BATTERY_Percent() + 24) / 25 : -1;
     bool locked = menu && menu->keylock(-1);
     if (full || bars != last_bars) {
-        ST7735S_FillRect(110, 1, 15, 8, WHITE);
-        ST7735S_FillRect(111, 2, 13, 6, BLACK);
-        ST7735S_FillRect(125, 3, 2, 4, WHITE);
-        if (bars < 0) UI_PrintString("?", 115, 1, WHITE, BLACK, 1);
+        const ThemeFeature_t *theme = SYS_Feature(SYS_FEATURE_THEME, 1);
+        // shortcut: approximate low battery at 25%, use BATTERY_Low() when exported.
+        bool low = bars == 0 || bars == 1;
+        uint16_t fill = theme ? theme->get(low ? THEME_TX : THEME_RX) : (low ? COLOR_TX : COLOR_RX);
+        uint16_t frame = low ? fill : (theme ? theme->get(THEME_DIM) : COLOR_DIM);
+        uint16_t bg = theme ? theme->get(THEME_BAR) : COLOR_BAR;
+        ST7735S_FillRect(110, 1, 15, 9, frame);
+        ST7735S_FillRect(111, 2, 13, 7, bg);
+        ST7735S_FillRect(125, 3, 2, 5, frame);
+        if (bars < 0) UI_PrintString("?", 115, 2, WHITE, bg, 1);
         for (int i = 0; i < bars; ++i)
-            ST7735S_FillRect(112+3*i, 3, 2, 4, WHITE);
+            ST7735S_FillRect(112+3*i, 3, 2, 5, fill);
         last_bars = bars;
     }
     if (full || locked != last_locked) {
@@ -330,17 +336,36 @@ static void draw_channel_info(bool full, RadioState_t state)
     if (!full && freq == previous && channel == last_channel) return;
     previous = freq;
     last_channel = channel;
-    char text[16] = "VFO";
+    char text[11] = "VFO";
     if (channel >= 0) UI_FormatDec(text, channel+1, 3);
-    text[3] = ' ';
-    format_frequency(text+4, freq);
-    if (!full) ST7735S_FillRect(14, 17, 84, 8, BLACK);
     UI_PrintString(text, 14, 17, WHITE, BLACK, 1);
+    format_frequency(text, freq);
+    if (!full) ST7735S_FillRect(34, 17, 60, 8, BLACK);
+    UI_PrintString(text, 34, 17, WHITE, BLACK, 1);
+}
+
+// Open UV-5R Mini assets/icons/state_{rx,tx}.txt, one 9-bit row per word.
+// The app API exports the LCD window functions but not UI_DrawIcon.
+static void draw_activity(RadioState_t state, uint16_t color)
+{
+    static const uint16_t rx[] = {0x020, 0x064, 0x1e2, 0x1ea, 0x1ea, 0x1e2, 0x064, 0x020, 0x000};
+    static const uint16_t tx[] = {0x082, 0x139, 0x129, 0x111, 0x092, 0x010, 0x010, 0x010, 0x038};
+    unsigned x = emergency ? 84 : 95, y = emergency ? 1 : 17;
+    if (state == RADIO_RX) {
+        ST7735S_FillRect(x, y, 9, 9, BLACK);
+        return;
+    }
+    const uint16_t *icon = state == RADIO_TX ? tx : rx;
+    ST7735S_SetWindow(x, y, 9, 9);
+    for (unsigned row = 0; row < 9; ++row)
+        for (unsigned bit = 0x100; bit; bit >>= 1)
+            ST7735S_PushPixel(icon[row] & bit ? color : BLACK);
+    ST7735S_End();
 }
 
 static void draw_name(uint16_t color)
 {
-    if (emergency) UI_PrintString(shown, 1, 1, color, BLACK, 1);
+    if (emergency) UI_PrintString(shown, 14, 1, color, BLACK, 1);
     else if (length(shown) <= 9) UI_PrintString(shown, 10, 38, color, BLACK, 2);
     else {
         unsigned mid = (length(shown)+1)/2, cut = mid, best = mid;
@@ -388,9 +413,10 @@ static AppsResult_t tick(bool full)
     }
     RadioState_t state = RADIO_State();
     uint16_t color = state == RADIO_TX ? RED : state == RADIO_RX_OPEN ? GREEN : ORANGE;
+    if (full || shown_color != color) draw_activity(state, color);
     if (full || changed || shown_color != color) {
         if (!full && changed)
-            ST7735S_FillRect(1, emergency ? 1 : 38, emergency ? 60 : 127, emergency ? 8 : 16, BLACK);
+            ST7735S_FillRect(emergency ? 14 : 1, emergency ? 1 : 38, emergency ? 60 : 127, emergency ? 8 : 16, BLACK);
         draw_name(color);
         shown_color = color;
     }

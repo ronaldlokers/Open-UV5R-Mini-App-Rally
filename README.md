@@ -2,13 +2,18 @@
 
 Standalone Home App for Open-UV5R-Mini 1.0.26. **Experimental. Test on a spare radio before use.** The Dutch emergency text is provisional, has no official validation and must be checked with the event safety lead. Edit the single `codes` table in rally.c and repeat the layout tests before deployment.
 
-![Radio](radio.png) ![Emergency codes](codes.png)
+| Radio | Emergency codes |
+|---|---|
+| ![Radio, idle](radio.png) | ![Emergency codes, idle](codes.png) |
+| ![Receiving with green speaker](radio-rx.png) | ![Transmitting with red antenna](codes-tx.png) |
 
 128 × 128 host renders with a sample channel on A. The test links the upstream font directly. Select the built-in SYSTEM font on the radio. UI_PrintString follows that setting. Built-in glyphs are 5 × 7 in 6 × 8 cells, doubled to 12 × 16 cells for large text. Radio uses large text for up to nine characters and splits longer names across two small lines (12 characters maximum). Emergency codes shows up to ten characters. Empty names show -- and frequency mode shows VFO.
 
 ## Display
 
-Both pages show the active channel in orange while idle, green during reception (open squelch) and red during transmission. The KP and POST bar and the high-power badge use the same orange. The emergency text stays visible with its own colors, including yellow for code 10 and orange for code 100. The top-right battery icon shows up to four bars using BATTERY_Raw and BATTERY_Percent. Each bar represents a quarter of capacity, rounded up. A question mark indicates a missing reading. A padlock appears immediately to the left when the firmware keypad lock is on.
+The active channel is orange when idle. Both pages show a green speaker and channel name during reception (open squelch), and a red antenna and channel name during transmission. The icon clears when the radio returns to idle. On Radio it sits beside the signal meter. On Emergency codes the A/B badge comes before the channel name, with the activity icon to its right. The emergency text stays visible in its original colors.
+
+The top-right battery icon uses the firmware theme. By default, the outline is gray and the bars are green. The padlock appears to the left when the keypad is locked. The app rounds the charge up to the next quarter and shows a question mark if there is no reading. The Home App API exposes battery percentage but omits the calibrated low-battery and charging flags. Rally Home uses red at 25% or below and cannot show the charging bolt. The stock warning can appear at a different level.
 
 The Radio page follows the [stock single-channel layout](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/e57a9af1d36da32ea0b14f1b9fabf83d154a6d3b/src/ui/screen_main.c). The top row of the channel panel shows the active side, memory number or VFO, frequency in MHz and a seven-bar signal meter. Full red bars indicate TX and do not measure output power. Below the name, badges show modulation, bandwidth (W or N), configured power (H, L or OFF) and squelch (SQ0–SQ9). Broadcast WFM has only a mode badge.
 
@@ -41,7 +46,7 @@ Saved KP and POST numbers appear without leading zeros. KP 04 displays as 4, POS
 
 Stock main-screen holds 1 and 2 change step and side. The app receives base keys only. Use the firmware STEP menu and dedicated A/B instead. Short digits outside editing do nothing. Direct numeric tuning and stock shortcut mappings are unavailable here. During editing finish or cancel before changing channels.
 
-SYS_Feature revision 1 tables INPUT, MENU and STORE supply unclaimed contact levels, settings and app storage. Without INPUT, MENU switches pages, EXIT opens the firmware menu from Home and editing is unavailable. Without the MENU feature the lock indicator, monitor and A/B shortcut are unavailable. Missing or invalid records default to 00 and 000. Short legacy posts are padded with leading zeros. Four-digit posts display 0 until replaced. Check POST before saving either field because both are stored together. Only changed, confirmed settings are saved together. Firmware limits how often settings can be written.
+SYS_Feature revision 1 tables INPUT, MENU and STORE supply unclaimed contact levels, settings and app storage. The optional THEME table supplies battery colors, with the stock palette as fallback. Without INPUT, MENU switches pages, EXIT opens the firmware menu from Home and editing is unavailable. Without the MENU feature the lock indicator, monitor and A/B shortcut are unavailable. Missing or invalid records default to 00 and 000. Short legacy posts are padded with leading zeros. Four-digit posts display 0 until replaced. Check POST before saving either field because both are stored together. Only changed, confirmed settings are saved together. Firmware limits how often settings can be written.
 
 **WACHT** means a confirmed change is pending. The app waits for idle and automatically retries a refused save once after six seconds. Keep the app open and powered on until the number appears. EXIT cancels the pending change. **FOUT** means the change was not saved. Press MENU to retry or EXIT to cancel. Persistent failure may mean unavailable app storage. Removing the app can erase its settings.
 
@@ -74,10 +79,14 @@ sh check.sh "$fw"
 sha256sum rally.bin
 ```
 
-The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `07b9e2041eb6485af7ae7db1fc57bbb27f45e75843c337f6586dee2eb43fc72c`. Run `node build.mjs "$fw"` for only the module.
+The live toolchain may change. Use matching archived files if hashes differ. Expected module SHA-256 is `ecbcdb973b5b099b116251bd7dbfb48f366b6e85c1fd5f6ba605245bd1cb2cd2`. Run `node build.mjs "$fw"` for only the module.
 
 ## Verification
 
-Host tests use firmware headers and glyphs with test doubles for radio, keypad, display and storage. They check startup, short and long MENU presses, lock changes, battery levels and missing readings, leading zeros, switching in both directions on both pages, step dispatch, long and empty names, drawing bounds, idle redraws, RX and TX state changes, pixel restoration, unchanged emergency content, editing, cancellation, save failure, record reload, matching KP and POST numbers, delayed writes, cancellation during a retry and menu return.
+Host tests compare both 9 × 9 activity icons pixel by pixel with the firmware originals. They use firmware headers and glyphs with test doubles for radio, keypad, display and storage. They check startup, short and long MENU presses, lock changes, battery levels and missing readings, leading zeros, switching in both directions on both pages, step dispatch, long and empty names, drawing bounds, idle redraws, RX and TX state changes, pixel restoration, unchanged emergency content, editing, cancellation, save failure, record reload, matching KP and POST numbers, delayed writes, cancellation during a retry and menu return.
 
-**Pending on spare hardware** — install, restart and verify launch, verify the active name for both A and B, exercise UP/DOWN and A/B on both pages, check the memory number, signal meter, radio name, A/B badge, receive and transmit frequencies, power, mode, squelch, battery and padlock indicators, monitor, short and long MENU presses and boot bypass. Check both PTTs, refused TX, return to receive, real audio and squelch on both pages under authorized test conditions. Inspect flicker, timing, legibility, RX and TX colours and code visibility. Confirm edits survive power cycling and cancellation leaves flash unchanged. Verify NORMAL restores dual watch. No hardware testing has been performed.
+**Pending on spare hardware** — install, restart and verify launch, verify the active name for both A and B, exercise UP/DOWN and A/B on both pages, check the memory number, signal meter, radio name, A/B badge, receive and transmit frequencies, power, mode, squelch, battery colors, padlock and activity indicators, monitor, short and long MENU presses and boot bypass. Check both PTTs, refused TX, return to receive, real audio and squelch on both pages under authorized test conditions. Inspect flicker, timing, legibility, RX and TX colours and code visibility. Confirm edits survive power cycling and cancellation leaves flash unchanged. Verify NORMAL restores dual watch. No hardware testing has been performed.
+
+## Credits
+
+The speaker and antenna graphics come from [Open UV-5R Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini) by MegaTheLEGEND and the Open UV-5R Mini contributors. The app embeds these two bitmaps because the Home App API does not export the stock icon renderer. See the [upstream license and credit conditions](LICENSE-Open-UV5R-Mini.md).

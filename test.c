@@ -45,6 +45,16 @@ static const char *put(int id,const char *v) {
 }
 static bool locked;
 static int battery=87;
+static uint16_t theme_rx=COLOR_RX;
+static uint16_t theme_color(unsigned role) {
+    switch (role) {
+        case THEME_RX: return theme_rx;
+        case THEME_TX: return THEME_DEFAULT_TX;
+        case THEME_DIM: return THEME_DEFAULT_DIM;
+        case THEME_BAR: return THEME_DEFAULT_BAR;
+        default: assert(0);
+    }
+}
 uint8_t BATTERY_Raw(void) { return battery>=0; }
 uint8_t BATTERY_Percent(void) { return battery; }
 static int lock(int n) { assert(n==-1); return locked; }
@@ -62,11 +72,13 @@ static uint32_t save(uint32_t k,const void *b,uint32_t n) {
     return n;
 }
 const void *SYS_Feature(uint16_t id,uint16_t rev) {
+    static const ThemeFeature_t theme={.get=theme_color};
     static const InputFeature_t in={.down=down};
     static const MenuFeature_t m={.sections=sections,.row=row,.get=get,.put=put,.keylock=lock};
     static const StorageFeature_t st={.load=load,.save=save};
     assert(rev==1);
     if (missing) return NULL;
+    if (id==SYS_FEATURE_THEME) return &theme;
     if (id==SYS_FEATURE_INPUT) return &in;
     if (id==SYS_FEATURE_MENU) return &m;
     assert(id==SYS_FEATURE_STORE);
@@ -77,6 +89,20 @@ void ST7735S_FillRect(uint8_t x,uint8_t y,uint8_t w,uint8_t h,uint16_t c) {
     ++draws;
     for(int j=y;j<y+h;j++) for(int i=x;i<x+w;i++) screen[j][i]=c;
 }
+static int icon_x, icon_y, pixel;
+void ST7735S_SetWindow(uint8_t x,uint8_t y,uint8_t w,uint8_t h) {
+    assert(w==9 && h==9 && x+w<=128 && y+h<=128);
+    ++draws;
+    icon_x=x;
+    icon_y=y;
+    pixel=0;
+}
+void ST7735S_PushPixel(uint16_t color) {
+    assert(pixel<81);
+    screen[icon_y+pixel/9][icon_x+pixel%9]=color;
+    ++pixel;
+}
+void ST7735S_End(void) { assert(pixel==81); }
 uint8_t UI_PrintString(const char *s,uint8_t x,uint8_t y,uint16_t fg,uint16_t bg,uint8_t z) {
     assert(x+strlen(s)*6*z<=128 && y+8*z<=128);
     while (*s) {
@@ -122,11 +148,17 @@ static void activity_test(bool page) {
         tick(false);
         uint16_t expected=state==RADIO_TX ? RED : GREEN;
         assert(shown_color==expected && emergency==page);
+        const Icon_t *icon=state==RADIO_TX ? &ICON_STATE_TX : &ICON_STATE_RX;
+        int left=page ? 84 : 95, top=page ? 1 : 17;
         int height=page ? 10 : 54;
         int pixels=0;
         for(int y=0;y<128;y++) for(int x=0;x<128;x++) {
             if(!page && y>=17 && y<26 && x>=105) continue;
-            if(y<height && before[y][x]==ORANGE) {
+            int row=y-top, col=x-left;
+            if(row>=0 && row<icon->h && col>=0 && col<icon->w) {
+                bool on=icon->bits[row*2+col/8] & (0x80 >> (col%8));
+                assert(screen[y][x]==(on ? expected : BLACK));
+            } else if(y<height && before[y][x]==ORANGE) {
                 assert(screen[y][x]==expected);
                 ++pixels;
             } else assert(screen[y][x]==before[y][x]);
@@ -136,6 +168,8 @@ static void activity_test(bool page) {
             assert(screen[25][105]==expected);
             assert(screen[25][123]==(state==RADIO_TX ? RED : THEME_DEFAULT_FAINT));
         }
+        if(!active && !page && state==RADIO_RX_OPEN) preview("radio-rx.ppm");
+        if(!active && page && state==RADIO_TX) preview("codes-tx.ppm");
         state=RADIO_RX;
         tick(false);
         assert(!memcmp(before,screen,sizeof screen));
@@ -177,7 +211,9 @@ int main(void) {
     int different=0;
     for(int y=0;y<10;y++) different |= memcmp(badge[y],screen[y+16]+2,sizeof badge[y]);
     assert(different);
+    vfo.freq=130000001; tick(false);
     activity_test(false);
+    vfo.freq=14551250;
     key(KEY_AB); tick(false);
     assert(!active && !strcmp(shown,channels[0]) && shown_color==ORANGE);
     channels[0]="ABCDEFGHIJKL"; tick(false);
@@ -204,28 +240,33 @@ int main(void) {
     memcpy(rx,screen+17,sizeof rx);
     vfo.tx_freq=14501250; state=RADIO_TX; tick(false);
     int freq_changed=0;
-    for(int y=0;y<8;y++) freq_changed |= memcmp(rx[y]+38,screen[y+17]+38,60*sizeof(uint16_t));
+    for(int y=0;y<8;y++) freq_changed |= memcmp(rx[y]+34,screen[y+17]+34,60*sizeof(uint16_t));
     assert(freq_changed);
     state=RADIO_RX; tick(false); assert(!memcmp(rx,screen+17,sizeof rx));
     keys=INPUT_BIT(KEY_MENU);
     key(KEY_MENU); tick(false); assert(!emergency);
     keys=0; tick(false); assert(emergency);
     locked=true; battery=100; tick(false);
-    assert(screen[4][99]==WHITE && screen[3][121]==WHITE);
-    assert(screen[1][1]==ORANGE && screen[1][70]==BLACK);
-    for(int y=0;y<10;y++) assert(!memcmp(badge[y],screen[y]+84,sizeof badge[y]));
+    assert(screen[4][99]==WHITE && screen[3][121]==COLOR_RX);
+    assert(screen[1][14]==ORANGE && screen[1][74]==BLACK);
+    for(int y=0;y<10;y++) assert(!memcmp(badge[y],screen[y]+2,sizeof badge[y]));
     assert(screen[10][0]==ORANGE && codes[1].color==YELLOW && codes[2].color==ORANGE);
     preview("codes.ppm"); activity_test(true);
     channels[0]="ABCDEFGHIJKL"; tick(false);
-    assert(screen[4][99]==WHITE && screen[3][121]==WHITE);
+    assert(screen[4][99]==WHITE && screen[3][121]==COLOR_RX);
+    for(int y=0;y<10;y++) assert(!memcmp(badge[y],screen[y]+2,sizeof badge[y]));
     channels[0]="KNAF 1";
     locked=false; battery=-1; tick(false);
-    assert(screen[4][99]==BLACK && screen[3][112]==BLACK);
+    assert(screen[4][99]==BLACK && screen[3][112]==COLOR_BAR);
     for (battery=0;battery<=100;battery++) {
         tick(false);
-        for(int i=0;i<4;i++) assert(screen[3][112+3*i]==(battery>25*i ? WHITE : BLACK));
+        assert(screen[1][110]==(battery<=25 ? COLOR_TX : COLOR_DIM));
+        uint16_t fill=battery<=25 ? COLOR_TX : COLOR_RX;
+        for(int i=0;i<4;i++) assert(screen[3][112+3*i]==(battery>25*i ? fill : COLOR_BAR));
     }
-    battery=87; tick(false);
+    theme_rx=0x07ff; battery=67; tick(false);
+    assert(screen[3][112]==theme_rx);
+    theme_rx=COLOR_RX; battery=87; tick(false);
     key(KEY_DOWN); assert(!steps);
     key(KEY_AB); tick(false); assert(active && !strcmp(shown,channels[1]));
     activity_test(true);
@@ -277,6 +318,7 @@ int main(void) {
     assert(save_state==WAIT_IDLE && !strcmp(flash.post,"042"));
     state=RADIO_RX; tick(false); assert(!editing && !strcmp(flash.post,"008"));
     missing=true; enter(); key(KEY_MENU); tick(false); assert(emergency);
+    assert(screen[3][112]==COLOR_RX);
     assert(key(KEY_EXIT)==APPS_EXIT);
     puts("Host checks passed");
 }
